@@ -295,6 +295,11 @@ prezzo utilizzabile.
 - [x] ~~Quali prodotti sono surgelati o decongelati~~ → il sito non mostra la
       designazione, vedi §2
 - [ ] Tetto massimo di quantità per prodotto o per giorno
+- [ ] **Dominio personalizzato** — ultimo passo, ~10 €/anno. Non serve per
+      funzionare (dentro un QR l'indirizzo non si legge), serve quando va detto
+      al telefono o stampato. Il 03/12/2026 `dafranchino.it` era occupato,
+      `pescheriafranchino.it` libero. Procedura completa: `backend/DEPLOY.md`
+      passo 9
 - [ ] Token del bot Telegram (il titolare ne ha già uno)
 - [ ] Account Cloudflare per le due chiavi Turnstile
 - [x] **Immagini prodotto** — 34 illustrazioni SVG generate da

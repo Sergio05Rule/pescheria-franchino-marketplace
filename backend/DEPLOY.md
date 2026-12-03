@@ -166,6 +166,53 @@ l'attivatore compaia in *Workers → franchino-api → Settings → Triggers*.
 
 ---
 
+## 9. Dominio personalizzato (ultimo passo, ~10 €/anno)
+
+Non serve per funzionare: oggi il sito sta su
+`https://sergio05rule.github.io/pescheria-franchino-marketplace/`, che dentro un
+QR code è invisibile e su WhatsApp è coperto dall'anteprima col logo. Serve
+quando l'indirizzo va **detto al telefono o stampato**: a voce
+«github punto io barra pescheria-franchino-marketplace» non è usabile.
+
+Verificato il 03/12/2026: `dafranchino.it` è **occupato**; risultavano liberi
+`pescheriafranchino.it`, `pescheriadafranchino.it`, `dafranchino.com`. La
+disponibilità va ricontrollata al momento dell'acquisto.
+
+L'hosting resta gratuito: GitHub Pages serve un dominio proprio senza costi, con
+certificato HTTPS automatico. Si paga solo il dominio.
+
+Quando lo compri, in ordine:
+
+1. **Registra il dominio** (Namecheap, Porkbun, OVH: ~8-12 €/anno per un `.it`).
+2. **DNS del registrar** → quattro record `A` per il dominio nudo:
+   ```
+   A  @  185.199.108.153
+   A  @  185.199.109.153
+   A  @  185.199.110.153
+   A  @  185.199.111.153
+   CNAME  www  sergio05rule.github.io.
+   ```
+3. **GitHub** → *Settings → Pages → Custom domain* → scrivi il dominio e salva.
+   Aspetta che compaia «DNS check successful», poi spunta **Enforce HTTPS**: il
+   certificato lo emette GitHub, ci vogliono da pochi minuti a un'ora.
+4. **Variabile `BASE_URL`** → *Settings → Secrets and variables → Actions →
+   Variables*: `BASE_URL = https://pescheriafranchino.it`. Serve per i meta
+   `og:` dell'anteprima in chat, che vogliono un URL assoluto e non possono
+   leggerlo da `config.js` (gli scraper non eseguono JavaScript). Senza la
+   variabile il workflow continua a usare l'indirizzo `github.io`.
+5. **`ALLOWED_ORIGIN`** in `backend/worker/wrangler.toml` → il nuovo dominio
+   (schema + host, senza percorso), poi `npx wrangler deploy`. Senza questo il
+   browser blocca ogni chiamata dal sito nuovo: è il fail-closed del CORS.
+6. **Rigenera il QR** sull'indirizzo nuovo e verificalo:
+   ```bash
+   python3 -I tools/make_qr.py https://pescheriafranchino.it/
+   ./tools/check-qr.sh web/assets/img/qr.svg https://pescheriafranchino.it/
+   ```
+7. Il vecchio indirizzo `github.io` continua a funzionare: GitHub lo reindirizza
+   al dominio nuovo. I QR già stampati non diventano carta straccia.
+
+---
+
 ## Se qualcosa non va
 
 | Sintomo | Causa quasi certa |

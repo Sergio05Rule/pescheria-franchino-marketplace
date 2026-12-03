@@ -167,6 +167,11 @@ in [backend/DEPLOY.md](backend/DEPLOY.md).
 - [ ] **Print the QR code** (`web/assets/img/qr.svg`) and scan it from a real
       phone. It is verified by two decoders, but paper and a camera are the test
       that counts
+- [ ] **Custom domain** (last, ~€10/year, step 9). Not needed to work: inside a
+      QR code nobody reads the address, and in a chat the preview card covers
+      it. Needed the day the address has to be said on the phone or printed on a
+      van. Hosting stays free — GitHub Pages serves a custom domain with an
+      automatic HTTPS certificate — so the domain is the whole cost
 
 The Telegram bot is already working. Product photos and the owner's remaining
 pricing decisions are tracked at the bottom of `docs/DECISIONI.md`; neither

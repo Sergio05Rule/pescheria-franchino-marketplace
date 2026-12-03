@@ -49,10 +49,19 @@ jobs:
           # copies those pages into web/ locally and deletes them afterwards.
           rm -f sito/_check*.html
           # og:image and og:url need an ABSOLUTE URL, and scrapers do not run
-          # JavaScript, so it cannot come from config.js. The Pages address is
-          # deterministic: <owner>.github.io/<repo>/, with the subdomain
-          # lowercased.
-          BASE="https://$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z').github.io/${{ github.event.repository.name }}/"
+          # JavaScript, so it cannot come from config.js. The default Pages
+          # address is deterministic — <owner>.github.io/<repo>/, subdomain
+          # lowercased — so nothing has to be configured to publish.
+          #
+          # With a custom domain, set the BASE_URL repository variable to it
+          # (Settings → Secrets and variables → Actions → Variables) and this
+          # keeps working with no code change. A trailing slash is added here so
+          # that forgetting it cannot produce ".../assets" glued to the host.
+          BASE="${{ vars.BASE_URL }}"
+          if [ -z "$BASE" ]; then
+            BASE="https://$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z').github.io/${{ github.event.repository.name }}/"
+          fi
+          case "$BASE" in */) ;; *) BASE="$BASE/" ;; esac
           echo "base url: $BASE"
           sed -i "s|__BASE_URL__|$BASE|g" sito/index.html
           if grep -q __BASE_URL__ sito/index.html; then
