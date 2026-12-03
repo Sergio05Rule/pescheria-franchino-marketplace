@@ -13,9 +13,12 @@ enabled = true
 [vars]
 TIMEZONE = "Europe/Rome"
 
-# Only this origin may call the API. '*' would let a stolen admin token be
-# replayed from any page; set it to the real GitHub Pages URL at deploy time.
-ALLOWED_ORIGIN = "http://127.0.0.1:8777"
+# Only this origin may call the API. Without it the Worker sends no CORS header
+# at all, so nothing can call it: that is on purpose, because this endpoint
+# hands out an admin session token and '*' would let a stolen one be replayed
+# from any page. An ORIGIN is scheme + host, no path.
+# For local development with tools/serve.sh use "http://127.0.0.1:8777".
+ALLOWED_ORIGIN = "https://sergio05rule.github.io"
 
 # Orders sheet id. Not a secret (the sheet is private and permissions, not
 # obscurity, protect it) but kept out of the public repo all the same — set it

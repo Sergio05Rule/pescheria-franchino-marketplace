@@ -551,6 +551,29 @@ def to_svg(m, logo_b64, lato_px, quiet=4, foro=0.22):
     return '\n'.join(parti), moduli_foro, scala
 
 
+# The logo is embedded so the SVG is one self-contained file to print or send,
+# but the full-resolution picture is ~110 KB and the hole it goes into is 225 px
+# wide: embedding it whole made a 150 KB QR, most of it invisible detail. 256 px
+# is more than the hole needs at any print size this produces.
+def _logo_ridotto(logo, lato=256):
+    import shutil
+    import subprocess
+    import tempfile
+    if not shutil.which('sips'):
+        return logo.read_bytes()
+    with tempfile.TemporaryDirectory() as tmp:
+        piccolo = pathlib.Path(tmp) / 'logo.jpg'
+        esito = subprocess.run(
+            ['sips', '-Z', str(lato), '-s', 'format', 'jpeg',
+             '-s', 'formatOptions', '80', str(logo), '--out', str(piccolo)],
+            capture_output=True)
+        if esito.returncode != 0 or not piccolo.exists():
+            print('⚠️  sips non è riuscito a ridurre il logo: lo incorporo intero',
+                  file=sys.stderr)
+            return logo.read_bytes()
+        return piccolo.read_bytes()
+
+
 def main():
     ap = argparse.ArgumentParser(description='QR code col logo per il sito')
     ap.add_argument('url', help='indirizzo da incodificare, esattamente come va stampato')
@@ -569,7 +592,7 @@ def main():
     if not args.senza_logo:
         logo = radice / 'web/assets/img/logo.jpg'
         if logo.exists():
-            logo_b64 = base64.b64encode(logo.read_bytes()).decode('ascii')
+            logo_b64 = base64.b64encode(_logo_ridotto(logo)).decode('ascii')
         else:
             print(f'⚠️  logo non trovato in {logo}: QR senza logo', file=sys.stderr)
 

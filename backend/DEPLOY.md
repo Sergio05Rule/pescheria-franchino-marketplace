@@ -86,7 +86,7 @@ In `wrangler.toml` (valori non segreti):
 ORDERS_SHEET_ID  = "id del foglio B"
 CATALOG_SHEET_ID = "id del foglio A"
 TELEGRAM_CHAT_ID = "-100XXXXXXXXXX"   # id del gruppo (negativo), lista separata da virgole se più destinazioni
-ALLOWED_ORIGIN   = "https://TUO-UTENTE.github.io"
+ALLOWED_ORIGIN   = "https://sergio05rule.github.io"   # schema + host, senza percorso
 ```
 
 I segreti, uno alla volta (li chiede da tastiera, non restano nella cronologia

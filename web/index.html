@@ -7,6 +7,25 @@
 <title>da Franchino — Prenota il pesce</title>
 <meta name="description" content="Prenota il tuo pesce da Franchino e ritiralo il prossimo giorno di apertura. Nessuna registrazione, nessun pagamento online.">
 <meta name="robots" content="index, follow">
+
+<!-- Anteprima del link in chat: il sito si diffonde per WhatsApp e per QR, e un
+     link senza anteprima è un rettangolo grigio che la gente non apre. Gli
+     scraper non eseguono JavaScript, quindi l'URL assoluto — che og:image
+     pretende — non può arrivare da config.js: __BASE_URL__ viene sostituito
+     dalla CI al momento della pubblicazione (.github/workflows/pages.yml).
+     In locale resta il segnaposto: nessuno scraper guarda 127.0.0.1. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pescheria da Franchino">
+<meta property="og:locale" content="it_IT">
+<meta property="og:title" content="da Franchino — Prenota il pesce">
+<meta property="og:description" content="Prenota il pesce e ritiralo al banco il prossimo giorno di apertura. Nessuna registrazione, nessun pagamento online.">
+<meta property="og:url" content="__BASE_URL__">
+<meta property="og:image" content="__BASE_URL__assets/img/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pescheria da Franchino — pesce fresco ogni giorno, dal 1963">
+<meta name="twitter:card" content="summary_large_image">
+
 <link rel="icon" href="assets/img/favicon.png">
 <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">

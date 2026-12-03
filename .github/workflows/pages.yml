@@ -49,6 +49,17 @@ jobs:
           # Niente arnesi di verifica nel sito pubblico, per sicurezza: li
           # copia tools/check-browser.sh solo in locale e li cancella dopo.
           rm -f sito/_check*.html
+          # og:image e og:url vogliono un URL ASSOLUTO e gli scraper non
+          # eseguono JavaScript, quindi non può venire da config.js. L'indirizzo
+          # di Pages è deterministico: <utente>.github.io/<repo>/, col
+          # sottodominio minuscolo.
+          BASE="https://$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z').github.io/${{ github.event.repository.name }}/"
+          echo "base url: $BASE"
+          sed -i "s|__BASE_URL__|$BASE|g" sito/index.html
+          if grep -q __BASE_URL__ sito/index.html; then
+            echo "::error::__BASE_URL__ non sostituito: l'anteprima in chat non funzionerebbe"
+            exit 1
+          fi
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
