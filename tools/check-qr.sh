@@ -20,19 +20,19 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 SVG="${1:-web/assets/img/qr.svg}"
 ATTESO="${2:-}"
-# Porta a caso: due esecuzioni ravvicinate non devono litigare sul bind,
-# altrimenti la seconda non carica la pagina e sembra un QR illeggibile.
+# Random port: two runs close together must not fight over the bind, or the
+# second one never loads the page and that looks like an unreadable QR.
 PORT=$(( 8800 + RANDOM % 400 ))
 LOG="$(mktemp)"
 PROFILO="$(mktemp -d)"
 PAGINA="$ROOT/web/_check-qr.html"
 
-[[ -x "$CHROME" ]] || { echo "Chrome non trovato in $CHROME"; exit 1; }
-[[ -f "$ROOT/$SVG" ]] || { echo "manca $SVG: generalo con tools/make_qr.py"; exit 1; }
+[[ -x "$CHROME" ]] || { echo "Chrome not found at $CHROME"; exit 1; }
+[[ -f "$ROOT/$SVG" ]] || { echo "$SVG is missing: generate it with tools/make_qr.py"; exit 1; }
 
 cleanup() {
-  # Chrome prima, e gli si dà il tempo di chiudere i file: togliergli il
-  # profilo sotto i piedi lascia una directory non vuota e un errore inutile.
+  # Chrome first, and give it time to close its files: pulling the profile out
+  # from under it leaves a non-empty directory and a pointless error.
   [[ -n "${CHROME_PID:-}" ]] && kill "$CHROME_PID" 2>/dev/null || true
   [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
   sleep 0.5
@@ -67,6 +67,9 @@ HTML
 
 python3 -I "$ROOT/tools/serve.py" "$PORT" 127.0.0.1 "$ROOT/web" >/dev/null 2>"$LOG" &
 SERVER_PID=$!
+# disown: without it bash prints "Terminated: 15" when the server is
+# killed on exit, which reads like a failure.
+disown "$SERVER_PID" 2>/dev/null || true
 sleep 1
 
 "$CHROME" --headless=new --disable-gpu --no-first-run --user-data-dir="$PROFILO" \
@@ -81,7 +84,7 @@ for _ in $(seq 1 60); do
 done
 
 if [[ -z "$esito" ]]; then
-  echo "FAIL — nessuna risposta dal decoder entro 30s"
+  echo "FAIL — no answer from the decoder within 30s"
   exit 1
 fi
 
@@ -93,16 +96,16 @@ print(urllib.parse.unquote(sys.argv[1].split('/esito/', 1)[1]))
 case "$TESTO" in
   SALTATO*)
     echo "⚠️  $TESTO"
-    echo "    Scansiona a mano $SVG col telefono prima di stamparlo."
+    echo "    Scan $SVG with a phone by hand before printing it."
     exit 0 ;;
   LETTO*)
     LETTO="${TESTO#LETTO }"
-    echo "✅ decodificato: $LETTO"
+    echo "✅ decoded: $LETTO"
     if [[ -n "$ATTESO" && "$LETTO" != "$ATTESO" ]]; then
-      echo "FAIL — atteso: $ATTESO"
+      echo "FAIL — expected: $ATTESO"
       exit 1
     fi
-    [[ -n "$ATTESO" ]] && echo "   combacia con l'URL atteso"
+    [[ -n "$ATTESO" ]] && echo "   matches the expected URL"
     exit 0 ;;
   *)
     echo "FAIL — $TESTO"

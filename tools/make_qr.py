@@ -120,8 +120,8 @@ def pick_version(nbytes):
         if nbytes + intestazione <= dati:
             return v
     raise SystemExit(
-        f"URL troppo lungo per un QR a correzione H: {nbytes} byte, "
-        "il massimo è 119. Accorcia l'indirizzo."
+        f"URL too long for an EC-H QR code: {nbytes} bytes, the maximum is 119. "
+        "Shorten the address."
     )
 
 
@@ -417,7 +417,7 @@ def _read_format(m):
     while v.bit_length() > 10:
         v ^= 0x537 << (v.bit_length() - 11)
     if v != 0:
-        raise AssertionError('bit di formato non validi (BCH diverso da zero)')
+        raise AssertionError('invalid format bits (non-zero BCH remainder)')
     return dati >> 3, dati & 0b111
 
 
@@ -462,7 +462,7 @@ def verifica(m, testo):
     versione = (len(m) - 17) // 4
     livello, _ = _read_format(m)
     if livello != EC_LEVEL_BITS_H:
-        raise AssertionError(f'livello di correzione letto {livello}, atteso H')
+        raise AssertionError(f'read EC level {livello}, expected H')
 
     sequenza = _read_codewords(m, versione)
     ec_per_blocco, gruppi = BLOCKS_H[versione]
@@ -486,20 +486,20 @@ def verifica(m, testo):
 
     for b, (blocco, ec) in enumerate(zip(blocchi, ecc)):
         if not _syndromes_zero(blocco, ec):
-            raise AssertionError(f'blocco {b}: la correzione d\'errore non torna')
+            raise AssertionError(f'block {b}: error correction does not check out')
 
     dati = [c for b in blocchi for c in b]
     bits = ''.join(format(c, '08b') for c in dati)
     modo = bits[:4]
     if modo != '0100':
-        raise AssertionError(f'modo letto {modo}, atteso 0100 (byte)')
+        raise AssertionError(f'read mode {modo}, expected 0100 (byte)')
     nbit = 8 if versione < 10 else 16
     lunghezza = int(bits[4:4 + nbit], 2)
     inizio = 4 + nbit
     byte = [int(bits[inizio + k * 8:inizio + k * 8 + 8], 2) for k in range(lunghezza)]
     letto = bytes(byte).decode('utf-8', 'replace')
     if letto != testo:
-        raise AssertionError(f'decodificato {letto!r} invece di {testo!r}')
+        raise AssertionError(f'decoded {letto!r} instead of {testo!r}')
     return letto
 
 
@@ -568,17 +568,17 @@ def _logo_ridotto(logo, lato=256):
              '-s', 'formatOptions', '80', str(logo), '--out', str(piccolo)],
             capture_output=True)
         if esito.returncode != 0 or not piccolo.exists():
-            print('⚠️  sips non è riuscito a ridurre il logo: lo incorporo intero',
+            print('⚠️  sips could not shrink the logo: embedding it whole',
                   file=sys.stderr)
             return logo.read_bytes()
         return piccolo.read_bytes()
 
 
 def main():
-    ap = argparse.ArgumentParser(description='QR code col logo per il sito')
-    ap.add_argument('url', help='indirizzo da incodificare, esattamente come va stampato')
+    ap = argparse.ArgumentParser(description='QR code with the logo, for the site')
+    ap.add_argument('url', help='address to encode, exactly as it will be printed')
     ap.add_argument('--out', default='web/assets/img/qr.svg')
-    ap.add_argument('--px', type=int, default=1024, help='lato in px dichiarato nell SVG')
+    ap.add_argument('--px', type=int, default=1024, help='side in px declared in the SVG')
     ap.add_argument('--senza-logo', action='store_true')
     args = ap.parse_args()
 
@@ -594,7 +594,7 @@ def main():
         if logo.exists():
             logo_b64 = base64.b64encode(_logo_ridotto(logo)).decode('ascii')
         else:
-            print(f'⚠️  logo non trovato in {logo}: QR senza logo', file=sys.stderr)
+            print(f'⚠️  no logo at {logo}: QR without one', file=sys.stderr)
 
     svg, foro, _ = to_svg(m, logo_b64, args.px)
     dest = radice / args.out
@@ -605,13 +605,13 @@ def main():
     coperto = (foro * foro) / (size * size) * 100
     try:
         mostrato = dest.relative_to(radice)
-    except ValueError:            # --out fuori dal repo: stampa il percorso pieno
+    except ValueError:            # --out outside the repo: print the full path
         mostrato = dest
     print(f'✅ {mostrato}')
-    print(f'   versione {versione}, {size}×{size} moduli, correzione H (recupera il 30%)')
-    print(f'   logo: {foro}×{foro} moduli, copre il {coperto:.1f}% del simbolo')
+    print(f'   version {versione}, {size}×{size} modules, EC level H (recovers 30%)')
+    print(f'   logo: {foro}×{foro} modules, covering {coperto:.1f}% of the symbol')
     print(f'   URL: {args.url}')
-    print('   Verificalo con:  ./tools/check-qr.sh')
+    print('   Verify it with:  ./tools/check-qr.sh')
 
 
 if __name__ == '__main__':

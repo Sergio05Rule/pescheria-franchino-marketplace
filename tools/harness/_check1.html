@@ -158,7 +158,7 @@ async function demoTests() {
   check('#4 torna la schermata del PIN', d.getElementById('screen-login').hidden === false);
   check('#4 lo stato viene azzerato', d.getElementById('lista-catalogo').children.length === 0);
 
-  // Esaurisci in demo: deve funzionare davvero sul singolo campo.
+  // "Esaurisci" in demo mode: it must really touch the single field.
   f.remove();
   seed();
   var g = await frame('admin.html');
@@ -341,9 +341,10 @@ async function reteTests() {
   var tot = out.length;
   out.push('', 'TOTALE: ' + tot + ' controlli, ' + ko + ' falliti');
   document.getElementById('out').textContent = out.join('\n');
-  // L'esito torna anche come richiesta HTTP, che serve.py registra: --dump-dom
-  // fotografa la pagina quando scade il tempo virtuale, e il tempo virtuale non
-  // aspetta né l'attivazione di un service worker né il decoder dei barcode.
+  // The result also travels as an HTTP request, which serve.py logs: --dump-dom
+  // photographs the page when the virtual time budget expires, and virtual time
+  // waits for timers and network but not for a service worker activating or a
+  // barcode being decoded.
   new Image().src = '/esito/' + encodeURIComponent(out.join('\n'));
 })();
 </script>

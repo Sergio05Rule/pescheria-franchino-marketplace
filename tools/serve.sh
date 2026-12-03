@@ -13,11 +13,11 @@ BIND=127.0.0.1
 if [[ "${1:-}" == "--lan" ]]; then
   BIND=0.0.0.0
   IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo '')
-  echo "⚠️  In ascolto su TUTTA la rete locale."
-  [[ -n "$IP" ]] && echo "    Dal telefono apri:  http://$IP:$PORT"
+  echo "⚠️  Listening on the WHOLE local network."
+  [[ -n "$IP" ]] && echo "    Open on your phone:  http://$IP:$PORT"
 else
-  echo "In ascolto solo su questo computer:  http://127.0.0.1:$PORT"
-  echo "(per provarlo dal telefono:  ./tools/serve.sh --lan)"
+  echo "Listening on this computer only:  http://127.0.0.1:$PORT"
+  echo "(to try it from a phone:  ./tools/serve.sh --lan)"
 fi
 
 # Keep data/ and docs/ out of reach: only web/ is served.

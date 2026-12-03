@@ -32,15 +32,15 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PORT=$(( 8900 + RANDOM % 400 ))
 LOG="$(mktemp)"
-# Il guardiano su $# serve: col bash 3.2 di macOS e `set -u`, "$@" vuoto non si
-# può espandere in un assegnamento di array.
+# The $# guard is needed: with macOS's bash 3.2 and `set -u`, an empty "$@"
+# cannot be expanded inside an array assignment.
 if [[ $# -gt 0 ]]; then
   PAGINE=("$@")
 else
   PAGINE=(_check1.html _check3.html _check4.html)
 fi
 
-[[ -x "$CHROME" ]] || { echo "Chrome non trovato in $CHROME"; exit 1; }
+[[ -x "$CHROME" ]] || { echo "Chrome not found at $CHROME"; exit 1; }
 
 copiati=()
 cleanup() {
@@ -59,15 +59,18 @@ done
 
 python3 -I "$ROOT/tools/serve.py" "$PORT" 127.0.0.1 "$ROOT/web" >/dev/null 2>"$LOG" &
 SERVER_PID=$!
+# disown: without it bash prints "Terminated: 15" when the server is
+# killed on exit, which reads like a failure.
+disown "$SERVER_PID" 2>/dev/null || true
 sleep 1
 
 falliti=0
 for pagina in "${PAGINE[@]}"; do
   echo "=== $pagina"
   profilo="$(mktemp -d)"
-  # Quanti esiti c'erano prima: il log NON si tronca, perché il server lo tiene
-  # aperto e troncarlo sotto di lui faceva perdere le righe successive. Si
-  # aspetta semplicemente che ne arrivi uno nuovo.
+  # How many results were there before. The log is NOT truncated: the server
+  # holds it open, and truncating it underneath lost every line that followed.
+  # Waiting for a NEW one is enough.
   prima=$(grep -c 'GET /esito/' "$LOG" 2>/dev/null || true)
   prima=${prima:-0}
   "$CHROME" --headless=new --disable-gpu --no-first-run --user-data-dir="$profilo" \
@@ -88,7 +91,7 @@ for pagina in "${PAGINE[@]}"; do
   rm -rf "$profilo" 2>/dev/null || true
 
   if [[ -z "$esito" ]]; then
-    echo "FAIL — nessun esito entro 60s (la pagina non ha finito)"
+    echo "FAIL — no result within 60s (the page did not finish)"
     falliti=1
     continue
   fi
@@ -100,7 +103,7 @@ print(urllib.parse.unquote(sys.argv[1].split("/esito/", 1)[1]))
   case "$testo" in
     *FAIL*) falliti=1 ;;
     *TOTALE*) ;;
-    *) echo "FAIL — esito incompleto"; falliti=1 ;;
+    *) echo "FAIL — incomplete result"; falliti=1 ;;
   esac
 done
 

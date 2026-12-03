@@ -36,7 +36,7 @@ function bottone(r, t) {
 var KEY = 'franchino.demoAdmin.v1';
 function store() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 
-/* ---------------- backend finto: piano controllato dal driver ---------------- */
+/* ------------- fake backend: a plan the driver page controls ---------------- */
 
 var piano = { rifiuta: {}, token: 'tok', hang: {}, extra: {} };
 
@@ -71,7 +71,7 @@ async function entra(f) {
   await until(function () { return d.querySelectorAll('#lista-catalogo .pesce-riga').length > 0; });
 }
 
-/* ---- rilievi #1/#3: scrittura riuscita + ricaricamento fallito ---- */
+/* ---- findings #1/#3: write succeeded, reload failed ---- */
 
 async function scritturaERicarica() {
   sessionStorage.clear();
@@ -81,7 +81,7 @@ async function scritturaERicarica() {
   await entra(f);
 
   var sw = bottone(riga(d, 'Orata'), 'Esaurisci');
-  piano.rifiuta = { adminCatalog: true };          // la scrittura passa, il reload no
+  piano.rifiuta = { adminCatalog: true };          // the write lands, the reload does not
   var alertPrima = (w.__alerts || []).length;
   sw.click();
   await until(function () { return d.getElementById('err-panel').hidden === false; });
@@ -90,7 +90,7 @@ async function scritturaERicarica() {
     'alert=' + JSON.stringify(w.__alerts));
   check('#1/#3 il bottone resta usabile sulla riga stantia', sw.disabled === false);
 
-  // La scrittura è partita come un solo campo, non come tutta la riga.
+  // The write went out as one field, not as the whole row.
   var set = chiamate(f, 'adminSetAvailability');
   check('#6 «Esaurisci» manda un campo, non il prodotto intero',
     set.length === 1 && set[0].id === 'orata' && set[0].disponibile === 'NO' && !set[0].product,
@@ -104,7 +104,7 @@ async function scritturaERicarica() {
   f.remove();
 }
 
-/* ---- rilievo #2: la chiave segue la bozza, non il bottone ---- */
+/* ---- finding #2: the key follows the draft, not the button ---- */
 
 async function chiaveBozza() {
   sessionStorage.clear();
@@ -123,7 +123,7 @@ async function chiaveBozza() {
   d.getElementById('btn-registra-ordine').click();
   await until(function () { return d.getElementById('err-ordine').hidden === false; });
 
-  // Ritentativo identico: stessa chiave (è il caso per cui l'idempotenza esiste).
+  // Identical retry: same key (the case idempotency exists for).
   d.getElementById('btn-registra-ordine').click();
   await until(function () { return chiamate(f, 'adminAddOrder').length === 2; });
   var c = chiamate(f, 'adminAddOrder');
@@ -131,7 +131,7 @@ async function chiaveBozza() {
     c[0].clientOrderId && c[0].clientOrderId === c[1].clientOrderId,
     JSON.stringify([c[0].clientOrderId, c[1].clientOrderId]));
 
-  // Bozza modificata: ordine diverso, chiave nuova.
+  // Modified draft: a different order, so a new key.
   d.getElementById('o-qta').value = '0,5';
   d.getElementById('btn-add-riga').click();
   await wait(20);
@@ -145,7 +145,7 @@ async function chiaveBozza() {
   check('#2 i due articoli partono insieme',
     c[2].articoli.length === 2, JSON.stringify(c[2].articoli));
 
-  // Risposta `ripetuto`: la modale non deve dire «Ordine registrato».
+  // A `ripetuto` answer: the sheet must not claim "Ordine registrato".
   d.getElementById('btn-chiudi-codice').click();
   piano.extra.addOrder = { ok: true, codice: 'PRIMO', ripetuto: true };
   d.getElementById('btn-nuovo-ordine').click();
@@ -164,7 +164,7 @@ async function chiaveBozza() {
   f.remove();
 }
 
-/* ---- rilievi #4/#8: la scheda non si chiude mentre l'invio è in volo ---- */
+/* ---- findings #4/#8: the sheet stays open while a submit is in flight ---- */
 
 async function schedaBloccata() {
   sessionStorage.clear();
@@ -211,7 +211,7 @@ async function schedaBloccata() {
   f.remove();
 }
 
-/* ---- rilievo #5: due righe che normalizzano allo stesso id ---- */
+/* ---- finding #5: two rows that normalise to the same id ---- */
 
 async function idAmbigui() {
   localStorage.setItem(KEY, JSON.stringify({
@@ -249,7 +249,7 @@ async function idAmbigui() {
   f.remove();
 }
 
-/* ---- rilievo #7: il messaggio del server arriva al cliente ---- */
+/* ---- finding #7: the server's message reaches the customer ---- */
 
 async function messaggioServer() {
   localStorage.setItem('franchino.cart.v1', JSON.stringify([{ pid: 'alici', qty: 1, prep: '' }]));
@@ -260,7 +260,7 @@ async function messaggioServer() {
   await until(function () { return d.getElementById('caricamento').hidden; }, 4000);
   await until(function () { return d.getElementById('in-ritiro').options.length > 0; }, 2000);
 
-  // Da qui il sito crede di avere un backend: CFG.apiUrl è letto all'invio.
+  // From here the site believes it has a backend: CFG.apiUrl is read at submit.
   var risposta = { ok: false, error: 'In questo momento le prenotazioni sono chiuse.' };
   var rigetta = false;
   w.FRANCHINO_CONFIG.apiUrl = 'http://finto.invalid/api';
@@ -304,9 +304,10 @@ async function messaggioServer() {
   var tot = out.length;
   out.push('', 'TOTALE: ' + tot + ' controlli, ' + ko + ' falliti');
   document.getElementById('out').textContent = out.join('\n');
-  // L'esito torna anche come richiesta HTTP, che serve.py registra: --dump-dom
-  // fotografa la pagina quando scade il tempo virtuale, e il tempo virtuale non
-  // aspetta né l'attivazione di un service worker né il decoder dei barcode.
+  // The result also travels as an HTTP request, which serve.py logs: --dump-dom
+  // photographs the page when the virtual time budget expires, and virtual time
+  // waits for timers and network but not for a service worker activating or a
+  // barcode being decoded.
   new Image().src = '/esito/' + encodeURIComponent(out.join('\n'));
 })();
 </script>

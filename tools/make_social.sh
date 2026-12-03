@@ -1,14 +1,14 @@
 #!/bin/bash
-# Immagine di anteprima per WhatsApp e per i social: 1200x630.
+# Link preview image for WhatsApp and the like: 1200x630.
 #
-# Serve perché il sito si diffonde per link e per QR, e un link senza anteprima
-# in chat è un rettangolo grigio con un indirizzo dentro: la gente non lo apre.
-# 1200x630 è il formato che WhatsApp, Telegram e Facebook ritagliano meglio ed è
-# l'unica immagine del progetto che NON è quadrata — le schede prodotto sono 1:1
-# (vedi tools/photos.sh), questa è l'anteprima del link.
+# The site spreads by link and by QR code, and a link with no preview is a grey
+# rectangle with an address in it: people do not tap those. 1200x630 is the size
+# WhatsApp, Telegram and Facebook crop best, and it is the only picture in this
+# project that is NOT square — product cards are 1:1 (see tools/photos.sh), this
+# is the preview of a link.
 #
-# Niente librerie grafiche: la pagina viene disegnata in HTML e fotografata da
-# Chrome headless, che è già quello che serve per le verifiche.
+# No graphics library: the page is laid out in HTML and photographed by headless
+# Chrome, which is already here for the verification suite.
 #
 #   ./tools/make_social.sh
 set -euo pipefail
@@ -19,7 +19,7 @@ DEST="$ROOT/web/assets/img/social.jpg"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-[[ -x "$CHROME" ]] || { echo "Chrome non trovato in $CHROME"; exit 1; }
+[[ -x "$CHROME" ]] || { echo "Chrome not found at $CHROME"; exit 1; }
 
 LOGO_B64="$(base64 -i "$ROOT/web/assets/img/logo.jpg" | tr -d '\n')"
 
@@ -59,12 +59,12 @@ HTML
           --window-size=1200,630 --screenshot="$TMP/social.png" \
           "file://$TMP/social.html" >/dev/null 2>&1
 
-[[ -f "$TMP/social.png" ]] || { echo "Chrome non ha prodotto lo screenshot"; exit 1; }
-# JPEG e non PNG: un PNG di questo sfondo sfumato pesa ~350 KB, e l'anteprima
-# la scarica ogni telefono a cui il link viene inoltrato, spesso su rete mobile.
+[[ -f "$TMP/social.png" ]] || { echo "Chrome produced no screenshot"; exit 1; }
+# JPEG, not PNG: a PNG of this gradient weighs ~350 KB, and the preview is
+# downloaded by every phone the link is forwarded to, often on mobile data.
 sips -s format jpeg -s formatOptions 85 "$TMP/social.png" --out "$DEST" >/dev/null
 
 dim="$(sips -g pixelWidth -g pixelHeight "$DEST" | awk '/pixel/{printf "%s ", $2}')"
 peso="$(du -h "$DEST" | cut -f1)"
 echo "✅ web/assets/img/social.jpg — ${dim}px, $peso"
-echo "   Referenziata da index.html come og:image; l'URL assoluto lo mette la CI."
+echo "   Referenced by index.html as og:image; the CI fills in the absolute URL."

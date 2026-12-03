@@ -1,8 +1,8 @@
-# Questo repo è PUBBLICO. Niente credenziali, niente dati dei clienti.
-# I segreti vivono in ~/.claude/pescheria-franchino.secrets.env e, a regime,
-# nelle Script Properties di Apps Script. Vedi backend/DEPLOY.md.
+# This repository is PUBLIC. No credentials, no customer data.
+# Secrets live outside the repo and, in production, as Worker secrets.
+# See backend/DEPLOY.md.
 
-# --- credenziali, in qualunque forma ---
+# --- credentials, in any shape ---
 *.secrets*
 *.env
 .env*
@@ -13,14 +13,14 @@ secrets*
 *.key
 *.p12
 
-# --- dati reali dei clienti: non devono mai entrare nel repo ---
-# Il foglio vendite del titolare e qualsiasi export degli ordini.
+# --- real customer data: must never enter the repo ---
+# The owner's sales spreadsheet and any export of the orders sheet.
 *Abascià*
 *Abascia*
 ordini-export*
 clienti*
 
-# --- macOS / editor ---
+# --- macOS / editors ---
 .DS_Store
 ._*
 .Spotlight-V100
@@ -30,13 +30,13 @@ clienti*
 .vscode/
 .idea/
 
-# --- toolchain del Worker ---
+# --- Worker toolchain ---
 node_modules/
 .wrangler/
 dist/
 package-lock.json
 
-# --- chiave del service account Google: MAI nel repo ---
+# --- Google service account key: NEVER in the repo ---
 *service-account*.json
 *-key.json
 client_secret*.json
@@ -45,13 +45,13 @@ client_secret*.json
 __pycache__/
 *.pyc
 
-# --- lavoro locale ---
+# --- local work ---
 build.log
 *.log
 tmp/
 
-# --- artefatti rigenerabili con tools/make_sheets.py ---
-# Il foglio B contiene ordini demo con nomi finti; si rigenera in un secondo.
+# --- artefacts regenerable with tools/make_sheets.py ---
+# Sheet B holds demo orders with made-up names; it regenerates in a second.
 data/foglio-*.xlsx
 data/merce-input-titolare.xlsx
 data/pescheria-franchino-foglio.xlsx

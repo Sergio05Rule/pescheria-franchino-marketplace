@@ -1,10 +1,9 @@
-# Pubblica SOLO web/ su GitHub Pages.
+# Publishes ONLY web/ to GitHub Pages.
 #
-# Perché un workflow e non l'impostazione "Deploy from a branch": Pages da
-# branch serve la radice del repo o /docs, e nessuna delle due va bene — la
-# radice pubblicherebbe anche backend/, data/, docs/ e tools/, e /docs è già
-# occupata dalle decisioni di architettura. Qui si pubblica l'artefatto, quindi
-# esce solo il sito.
+# Why a workflow and not the "Deploy from a branch" setting: Pages from a branch
+# serves either the repository root or /docs, and neither works here — the root
+# would publish backend/, data/, docs/ and tools/ as well, and /docs is already
+# taken by the architecture notes. Publishing an artifact ships the site only.
 name: Pages
 
 on:
@@ -17,8 +16,8 @@ permissions:
   pages: write
   id-token: write
 
-# Un deploy per volta; non annullare quello in corso, così non resta un sito
-# pubblicato a metà.
+# One deploy at a time, and never cancel the one in flight: that is how a
+# half-published site happens.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -29,42 +28,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepara il sito
+      - name: Prepare the site
         run: |
           set -euo pipefail
           cp -R web sito
-          # Il pannello titolare è protetto dal PIN solo quando `apiUrl` è
-          # configurato: senza backend si apre in modalità demo a chiunque
-          # conosca l'indirizzo (dati finti, nel browser del visitatore —
-          # nessun dato dei clienti, ma un pannello che sembra vero).
-          # Finché il Worker non è in piedi resta fuori dal sito pubblicato.
-          # Per pubblicarlo: Settings → Secrets and variables → Actions →
+          # The owner panel is only PIN-protected once `apiUrl` is configured:
+          # with no backend it opens in demo mode for anyone who knows the
+          # address (fake data, in the visitor's own browser — no customer data,
+          # but a panel that looks real). So it stays out of the published site
+          # until the Worker is up.
+          # To publish it: Settings → Secrets and variables → Actions →
           # Variables → PUBBLICA_ADMIN = si
           if [ "${{ vars.PUBBLICA_ADMIN }}" != "si" ]; then
             rm -f sito/admin.html
-            echo "admin.html NON pubblicato (PUBBLICA_ADMIN != si)"
+            echo "admin.html NOT published (PUBBLICA_ADMIN != si)"
           else
-            echo "admin.html pubblicato: il PIN deve essere attivo sul Worker"
+            echo "admin.html published: the PIN must be live on the Worker"
           fi
-          # Niente arnesi di verifica nel sito pubblico, per sicurezza: li
-          # copia tools/check-browser.sh solo in locale e li cancella dopo.
+          # No verification harness in the public site: tools/check-browser.sh
+          # copies those pages into web/ locally and deletes them afterwards.
           rm -f sito/_check*.html
-          # og:image e og:url vogliono un URL ASSOLUTO e gli scraper non
-          # eseguono JavaScript, quindi non può venire da config.js. L'indirizzo
-          # di Pages è deterministico: <utente>.github.io/<repo>/, col
-          # sottodominio minuscolo.
+          # og:image and og:url need an ABSOLUTE URL, and scrapers do not run
+          # JavaScript, so it cannot come from config.js. The Pages address is
+          # deterministic: <owner>.github.io/<repo>/, with the subdomain
+          # lowercased.
           BASE="https://$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z').github.io/${{ github.event.repository.name }}/"
           echo "base url: $BASE"
           sed -i "s|__BASE_URL__|$BASE|g" sito/index.html
           if grep -q __BASE_URL__ sito/index.html; then
-            echo "::error::__BASE_URL__ non sostituito: l'anteprima in chat non funzionerebbe"
+            echo "::error::__BASE_URL__ not substituted: the chat preview would be broken"
             exit 1
           fi
 
-      # enablement: true accende Pages da sé, con la sorgente "GitHub Actions".
-      # Senza, la prima esecuzione su una repo nuova fallisce qui e tocca andare
-      # in Settings → Pages: un passaggio manuale che nessuno ricorda e che
-      # rende il primo deploy un mistero.
+      # enablement: true turns Pages on by itself, with "GitHub Actions" as the
+      # source. Without it the first run on a fresh repository fails right here
+      # and the fix is in Settings → Pages: a manual step outside the repo that
+      # nobody remembers, which makes a first deploy look broken.
       - uses: actions/configure-pages@v5
         with:
           enablement: true

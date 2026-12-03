@@ -35,7 +35,7 @@ if [[ -z "$SRC" || ! -d "$SRC" ]]; then
 fi
 
 for tool in sips cwebp; do
-  command -v "$tool" >/dev/null || { echo "manca $tool (brew install webp)" >&2; exit 1; }
+  command -v "$tool" >/dev/null || { echo "$tool is missing (brew install webp)" >&2; exit 1; }
 done
 
 mkdir -p "$DEST"
@@ -69,7 +69,7 @@ while IFS= read -r id; do
   made=$((made + 1))
 done < <(ids)
 
-echo "$made immagini generate, $skipped prodotti ancora senza foto."
+echo "$made images written, $skipped products still without a photo."
 
 # Point the catalogue at the files that exist, and clear the ones that do not:
 # a card must never ask for an image that is missing.

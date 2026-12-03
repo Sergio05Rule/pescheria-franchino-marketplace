@@ -1,197 +1,203 @@
-# Pescheria da Franchino — prenotazione pesce
+# Pescheria da Franchino — fish pre-ordering
 
-Sito di prenotazione senza registrazione e senza pagamento: il cliente ordina,
-ritira il prossimo giorno di apertura, paga al banco.
+A village fishmonger with two shops takes orders by phone all morning, writes
+them on paper and loses some. This replaces the paper, not the phone: the
+customer picks the fish on their phone, the owner gets a Telegram message and a
+shopping list, and the fish is paid for at the counter as always.
 
-**Online in modalità demo**: <https://sergio05rule.github.io/pescheria-franchino-marketplace/>
+**No account, no online payment, no app to install.** The customer scans a QR
+code at the counter or opens a link, chooses from today's board, picks a pickup
+day, and gets a 5-character code to quote. That is the whole flow.
 
-Il catalogo arriva dal foglio Google vero, gli **ordini non vanno da nessuna
-parte** e il sito lo dichiara a schermo. Perché: il Worker è scritto e testato
-ma non deployato, e senza `TURNSTILE_SECRET` rifiuta ogni ordine per
-costruzione. I passi che mancano sono in `backend/DEPLOY.md`.
+**Live (demo mode):**
+<https://sergio05rule.github.io/pescheria-franchino-marketplace/>
 
-Il pannello titolare **non è pubblicato**: in demo si aprirebbe senza PIN a
-chiunque conosca l'indirizzo. Lo si pubblica con la variabile
-`PUBBLICA_ADMIN = si`, dopo che il Worker ha `ADMIN_PIN`.
+The catalogue on that page is real — it comes from the shop's Google Sheet — but
+**orders go nowhere**, and the site says so on screen. The backend is written and
+tested but not deployed yet, and without its anti-bot secret it refuses every
+order by design. The owner panel is not published at all: see
+[What is left before launch](#what-is-left-before-launch).
 
-## Provarlo in locale
+## How it works
 
-```bash
-cd ~/Desktop/pescheria-franchino
-./tools/serve.sh
+**For the customer.** One page, five screens: home, the board, the basket,
+checkout, confirmation. The catalogue is read straight from a public Google
+Sheet over `gviz` (~400 ms, no quota, no backend involved), so prices and
+availability are whatever the owner typed into the sheet that morning. The
+pickup day decides which of the two shops serves it — Grassano on Monday,
+Wednesday and Friday, Grottole on Tuesday and Thursday — so the customer is
+never asked to choose a shop, and an impossible pair cannot be booked. Orders
+are POSTed to a Cloudflare Worker, which validates them, appends a row to a
+private sheet and sends a Telegram message to the shop.
+
+**For the owner.** A separate page behind a PIN: today's orders, a shopping list
+that adds up quantities per fish for the next three days, the catalogue (price,
+availability, preparations), a form to register a counter order, and a switch
+that closes bookings. Everything he changes lands in the same sheet he already
+edits by hand.
+
+**Offline.** A service worker keeps the shell and the pictures on the phone, so
+the site opens where the signal does not. The catalogue is always fetched from
+the network first; when only a cached copy is available the page says so, because
+prices are retyped every morning and a stale price shown as current would be the
+one lie that matters.
+
+## Why these pieces
+
+| Piece | Choice | Reason |
+|---|---|---|
+| Frontend | Static files, no build, no framework | Opens in a browser as-is. Nothing to rebuild, nothing to keep up to date, no supply chain. |
+| Catalogue | Public Google Sheet, read in the browser | The owner edits prices from his phone every morning, in a tool he already knows, with no deploy. |
+| Orders | Cloudflare Worker | Real CORS, the caller's IP, no cold start, ~100k requests/day free. |
+| Storage | Private Google Sheet | Same reason as the catalogue: the owner can fix anything by hand, including fields the panel has no screen for. |
+| Notifications | Telegram | A normal Gmail account caps at 100 recipients/day and then starts failing; a bot does not. |
+| Anti-bot | Cloudflare Turnstile | The order endpoint is anonymous by construction and cannot carry a password. |
+
+Every environment value — API URL, sheet id, keys, shops, opening hours — lives
+in `web/assets/js/config.js` and nowhere else. That is what makes the backend
+replaceable in an hour instead of a rewrite.
+
+## Layout
+
+```
+web/                     ← the only directory that gets published
+├── index.html               customer app
+├── admin.html               owner panel (not published while in demo)
+├── sw.js                    service worker: offline shell, fresh catalogue
+├── catalog.json             fallback catalogue, used when no sheet is configured
+├── manifest.webmanifest     installable on a phone
+└── assets/
+    ├── js/config.js         ← the ONLY place with URLs, keys, shops, hours
+    ├── js/app.js            customer app
+    ├── js/admin.js          owner panel
+    ├── css/                 app.css, admin.css
+    └── img/products/        34 SVG illustrations, 64 KB in total
+backend/worker/          ← Cloudflare Worker: orders, panel API, Telegram
+├── src/index.js             router and business logic
+├── src/lib.js               input validation, shared with the panel by mirroring
+├── src/sheets.js            Google Sheets access via a service account
+├── src/auth.js              PIN → signed session token
+├── test/lib.test.mjs        113 checks: npm test
+└── wrangler.toml            configuration, NO secrets
+backend/DEPLOY.md        ← how to put it online, step by step
+tools/                   local server, illustrations, QR code, browser checks
+docs/DECISIONI.md        ← read before touching the architecture
 ```
 
-Poi apri <http://127.0.0.1:8777>. Il server ascolta **solo su questo computer**.
-Per provarlo dal telefono serve esporlo sulla rete locale:
+UI copy is Italian because the customers are; code and comments are English.
 
-```bash
-./tools/serve.sh --lan      # stampa l'indirizzo da aprire sul telefono
-```
+## Catalogue
 
-Da fare solo su una rete di cui ti fidi: chi è sulla stessa Wi-Fi vede il sito.
+34 products derived from the owner's sales list, with duplicates and typos
+normalised (`Pescatrice 109/250` → `100/250`, `Polipo`/`Polpo`,
+`Triglia`/`Triglie`, `Datterino`/`Cozze datterina`).
 
-## Com'è fatto
-
-```
-pescheria-franchino/
-├── web/                  ← quello che va su GitHub Pages, e nient'altro
-│   ├── index.html            app cliente: home, banco, carrello, ordine, conferma
-│   ├── admin.html            pannello titolare: ordini, lista spesa, catalogo
-│   ├── catalog.json          catalogo di fallback (copia di data/catalog.seed.json)
-│   ├── manifest.webmanifest  installabile come app sul telefono
-│   └── assets/
-│       ├── css/app.css
-│       ├── css/admin.css
-│       ├── js/config.js      ← UNICO posto con URL, chiavi, sedi, orari
-│       ├── js/app.js
-│       ├── js/admin.js
-│       └── img/              logo e derivati
-│           └── products/     34 illustrazioni SVG, 64 KB in tutto
-├── backend/worker/       ← Cloudflare Worker: ordini, admin, Telegram, Turnstile
-│   ├── src/index.js          router e logica di business
-│   ├── src/sheets.js         accesso a Google Sheets (service account)
-│   ├── src/auth.js           PIN → token di sessione firmato
-│   ├── src/lib.js            validazione input
-│   ├── test/lib.test.mjs     34 test: `npm test`
-│   └── wrangler.toml         configurazione (NESSUN segreto)
-├── backend/DEPLOY.md     ← come metterlo online, passo per passo
-├── data/catalog.seed.json    34 SKU: fonte del catalogo iniziale
-├── tools/make_sheets.py      genera i 2 .xlsx da importare in Google Sheets
-├── docs/DECISIONI.md     ← leggere prima di toccare l'architettura
-└── tools/
-```
-
-**Frontend**: niente build, niente dipendenze, niente npm — file che il browser
-apre così come sono. **Backend**: il Worker usa `wrangler` per il deploy, ed è
-l'unico punto del progetto con una toolchain. Interfaccia in italiano, codice e
-commenti in inglese.
-
-## Catalogo
-
-34 prodotti unici ricavati dalla lista vendite, con doppioni e refusi
-normalizzati (`Pescatrice 109/250` → `100/250`, `Polipo`/`Polpo`,
-`Razza`/`Razza pulita`, `Triglia`/`Triglie`, `Datterino`/`Cozze datterina`).
-
-| Categoria | Prodotti |
+| Category | Products |
 |---|---|
-| 🐟 Pesce | 16 |
-| 🦑 Seppie e calamari | 5 |
-| 🦐 Crostacei | 3 |
-| 🐚 Frutti di mare | 6 |
-| 🍣 Filetti e conservati | 4 |
+| 🐟 Fish | 16 |
+| 🦑 Squid and cuttlefish | 5 |
+| 🦐 Shellfish | 3 |
+| 🐚 Seafood | 6 |
+| 🍣 Fillets and preserved | 4 |
 
-Unità: 24 al kg (passo 0,5), 4 a pezzo (orata, spigola, polpo, polpo T8),
-6 a confezione (cozze, lupini, vongole, ostriche).
+Units: 24 by the kilo (step 0.5), 4 by the piece, 6 by the box.
 
-> I prezzi attuali sono **segnaposto**. Finché `priceDemo` è `true` il sito
-> mostra una barra rossa in cima. Non è possibile pubblicarlo per sbaglio con
-> prezzi finti silenziosi.
+> Prices are **placeholders**. While `priceDemo` is `true` the site shows a red
+> bar at the top, so it cannot be published with silently fake prices.
 
-## Quanto costa
+## Order handling, and what bounds it
 
-Zero. GitHub Pages, Google Sheets, Apps Script, Turnstile e il bot Telegram
-stanno tutti nei rispettivi piani gratuiti. L'unica spesa possibile è un
-dominio personalizzato (~10 €/anno), non necessario: nel QR code l'indirizzo
-non si vede.
+Orders are the only write path, so that is where the limits live. The caps are
+generous for a village fishmonger — the point of the table is that the decision
+to move off this architecture comes from a number, not from a feeling.
 
-## Limiti architetturali e quando scalare
-
-Tutto gira su piani gratuiti. Questi sono i tetti reali e il segnale che dice
-quando cambiare — scritti qui perché la decisione arrivi dai numeri e non
-dall'intuito.
-
-### I tetti di oggi
-
-| Risorsa | Tetto gratuito | Consumo a 150 ordini/giorno | Margine |
+| Resource | Free cap | Use at 150 orders/day | Headroom |
 |---|---|---|---|
-| Richieste Worker | 100.000/giorno | ~1.500 | **66×** |
-| CPU per richiesta | 10 ms | ~2 ms (l'attesa di rete non conta) | 5× |
-| Lettura catalogo (`gviz`) | non contabilizzata | — | ∞ |
-| Scritture su Sheets | ~300 richieste/min per progetto | ~1/min | **300×** |
-| Banda GitHub Pages | 100 GB/mese | ~2 GB | 50× |
-| Notifiche Telegram | 30 messaggi/s per bot | ~1/min | ampio |
+| Worker requests | 100,000/day | ~1,500 | **66×** |
+| CPU per request | 10 ms | ~2 ms (network wait does not count) | 5× |
+| Sheets writes | ~300 requests/min | ~1/min | **300×** |
+| Catalogue reads (`gviz`) | not metered | — | ∞ |
+| GitHub Pages bandwidth | 100 GB/month | ~2 GB | 50× |
 
-**Il collo di bottiglia non è la quota, è Google Sheets come database.**
+What the Worker does to keep orders sane, all of it tested:
 
-### Le soglie che impongono un cambio
+- **Idempotency key per order.** The write can land while the response is lost;
+  a retry then returns the first code instead of booking twice.
+- **Caps per day and per phone number** (300 and 5 by default): bounds the damage
+  of anything that gets past the anti-bot gate.
+- **Every field validated server-side**: quantities positive and bounded, dates
+  real calendar days, the shop re-derived from the day, the cart rejected rather
+  than truncated if it is too big.
+- **30-day retention sweep** every night: names and phone numbers do not pile up.
 
-| Segnale | Soglia | Cosa fare |
+Thresholds that would mean changing the storage, not just the plan:
+
+| Signal | Threshold | What to do |
 |---|---|---|
-| Ordini al giorno | **> 500** | spostare gli **ordini** su D1. Il foglio diventa lento in lettura: il pannello legge tutte le righe a ogni apertura |
-| Righe nel foglio ordini | **> 5.000** | idem. La retention a 30 giorni normalmente lo evita |
-| Ordini simultanei | **> 20/secondo** | D1 per l'idempotenza transazionale (vedi sotto) |
-| Prodotti in catalogo | **> 300** | il CSV `gviz` cresce: conviene cachearlo sul Worker |
-| Richieste/giorno | **> 80.000** | piano Workers Paid, 5 $/mese |
+| Orders/day | > 500 | move orders to a database: the panel reads every row on each open |
+| Rows in the orders sheet | > 5,000 | same; the 30-day retention normally prevents it |
+| Simultaneous orders | > 20/s | a database, for transactional idempotency (below) |
+| Products in the catalogue | > 300 | cache the catalogue CSV on the Worker |
+| Requests/day | > 80,000 | Workers Paid, $5/month |
 
-A 50-150 ordini al giorno, che è il volume reale di una pescheria di paese,
-siamo **uno o due ordini di grandezza sotto ogni soglia**.
+**The one defect this architecture cannot close:** the duplicate check reads the
+sheet and then writes, so two *simultaneous* retries of the same order can both
+pass it. The window is a few hundred milliseconds and Sheets' append keeps them
+on separate rows, but the real guarantee is a `UNIQUE` constraint in a database.
+At 50–150 orders a day this is a theoretical concern; it is written down so that
+it is a known cost rather than a surprise.
 
-### I limiti che non si risolvono con la quota
+## What is left before launch
 
-**L'idempotenza non è atomica.** Il controllo anti-duplicato legge il foglio e
-poi scrive. Due retry simultanei dello stesso ordine possono passare entrambi
-il controllo e creare due righe. La finestra è di poche centinaia di
-millisecondi e `values.append` di Sheets impedisce almeno che finiscano sulla
-stessa riga, ma la garanzia vera è un `UNIQUE(clientOrderId)` in un database.
-**È il motivo tecnico principale per passare a D1.**
+The frontend is live. These are the steps that make orders actually work —
+nothing here is code, it is accounts and keys, and each one is a numbered step
+in [backend/DEPLOY.md](backend/DEPLOY.md).
 
-**Nessun inventario.** Due clienti possono prenotare lo stesso ultimo chilo: non
-esiste decremento di stock. Accettabile perché è una prenotazione, non una
-vendita — diventa un problema solo se si aggiunge il pagamento.
+- [ ] **Google service account** and share both sheets with its e-mail, so the
+      Worker can write (step 2)
+- [ ] **Cloudflare account** and the two Turnstile keys (steps 3 and 6). Without
+      `TURNSTILE_SECRET` the Worker refuses every order: that is deliberate, an
+      anonymous write endpoint with no gate is an invitation
+- [ ] **Choose the admin PIN** and set it as a Worker secret (step 4)
+- [ ] **Deploy** the Worker (step 5), then put its URL in `apiUrl` in
+      `web/assets/js/config.js` — that single line switches the site out of demo
+      mode
+- [ ] **Publish the owner panel**: set the `PUBBLICA_ADMIN` variable to `si` in
+      the repository settings, only after the PIN is live
+- [ ] **Print the QR code** (`web/assets/img/qr.svg`) and scan it from a real
+      phone. It is verified by two decoders, but paper and a camera are the test
+      that counts
 
-**Nessun pagamento online.** Per scelta, e comunque non c'è dove custodire una
-chiave Stripe lato client.
+The Telegram bot is already working. Product photos and the owner's remaining
+pricing decisions are tracked at the bottom of `docs/DECISIONI.md`; neither
+blocks launch, because the site ships placeholder prices behind a visible
+warning.
 
-**Consistenza debole.** Il catalogo che il cliente vede è uno snapshot di ~400 ms
-prima. Irrilevante sui prezzi (dichiarati come stima), visibile sul campo
-«disponibile»: un pesce esaurito pochi secondi prima resta ordinabile.
-
-**Modifiche al foglio non sono validate.** Il titolare può scrivere `prezzo = ciao`
-e il sito mostrerà «prezzo del giorno». Un database con tipi lo impedirebbe.
-
-### Perché Sheets, nonostante tutto
-
-Il titolare corregge prezzi e disponibilità ogni mattina **in uno strumento che
-già sa usare**, dal telefone, senza deploy. È il piano B per qualunque campo per
-cui non esiste ancora una schermata nel pannello. Passare a un database
-significa che **ogni cosa modificabile deve avere una UI**: è il costo nascosto
-più grosso della migrazione, più del codice.
-
-La migrazione è comunque predisposta: `apiUrl` vive solo in
-`web/assets/js/config.js` e il data layer è isolato in
-`backend/worker/src/sheets.js`.
-
-## Prossime slice
-
-| Slice | Cosa | Stato |
-|---|---|---|
-| 1 | App cliente completa | ✅ fatta |
-| 2 | Backend ordini + Telegram + Turnstile | ✅ scritta, **da deployare** |
-| 3 | Catalogo dal foglio + pannello admin | ✅ fatta |
-| 4 | Immagini prodotto | ⚠️ 34 illustrazioni SVG; foto vere da decidere |
-| 5 | QR code col logo, PWA offline | ✅ fatta |
-| **6** | **Ordini su database (D1)** | ⬜ **dopo aver dimostrato che il sito porta ordini** |
-
-### Slice 6 — perché D1, e perché non adesso
-
-Il motivo tecnico è uno e preciso: **`UNIQUE(clientOrderId)`**. Oggi
-l'anti-duplicato legge il foglio e poi scrive, quindi due retry simultanei
-possono creare due righe. È l'unico difetto di correttezza che l'architettura
-attuale non può chiudere (vedi «Limiti architetturali» sopra).
-
-Non adesso perché: a 150 ordini al giorno siamo **66× sotto** ogni tetto, il
-titolare lavora in un foglio che già sa usare, e togliere il foglio significa
-costruire una UI per **ogni** campo modificabile. Prima bisogna dimostrare che
-il sito porta ordini; poi si spende il tempo su D1.
-
-Quando farlo lo dicono le soglie nella tabella sopra — non l'intuito.
-
-### Come si verifica
+## Running it locally
 
 ```bash
-cd backend/worker && npm test     # 113 test: validazione, parità demo/produzione
-./tools/check-browser.sh          # 81 controlli in Chrome headless
-./tools/check-qr.sh               # decodifica il QR col lettore di Chrome
+./tools/serve.sh            # http://127.0.0.1:8777, this computer only
+./tools/serve.sh --lan      # also on the local network, prints the phone URL
 ```
 
-L'elenco completo di quello che manca è in fondo a `docs/DECISIONI.md`.
+`--lan` only on a network you trust: anyone on the same Wi-Fi can reach it.
+
+## Verifying it
+
+```bash
+cd backend/worker && npm test   # 113 checks: validation, demo/production parity
+./tools/check-browser.sh        # 81 checks driving real Chrome
+./tools/check-qr.sh             # decodes the QR with Chrome's own reader
+```
+
+The browser suite is not decoration: it covers a lost connection in the middle
+of every write, a hung request, an expired token, a double tap on the register
+button, and a sheet filled in by hand. Those failures live in the browser and
+cannot be reached from a unit test.
+
+## Cost
+
+Zero. GitHub Pages, Google Sheets, Cloudflare Workers, Turnstile and the
+Telegram bot all stay inside their free tiers. The only optional expense is a
+custom domain (~€10/year), unnecessary here: the address is inside a QR code,
+where nobody reads it.

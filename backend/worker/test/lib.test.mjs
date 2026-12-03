@@ -96,9 +96,9 @@ t('preparazioni ripulite',          prod({preparazioni:' intero , , sfilettato '
 t('normalizeId("Vongole Veraci") -> vongole-veraci', normalizeId('Vongole Veraci')==='vongole-veraci');
 t('isTrue("sì")', isTrue('sì') && isTrue('SI') && !isTrue('no'));
 
-/* --- righe ambigue nel foglio (rilievo del revisore sulle correzioni) ---
- * Due righe scritte a mano che normalizzano allo stesso id: prendere la prima
- * cancellava la riga completa e lasciava il doppione vuoto. */
+/* --- ambiguous rows in the sheet (a reviewer's finding on the fixes) ---
+ * Two hand-typed rows that normalise to the same id: taking the first one
+ * deleted the complete row and left the empty duplicate behind. */
 console.log('--- id duplicati nel foglio ---');
 const FOGLIO = [
   ['spigola', 'Spigola'],
@@ -114,9 +114,10 @@ t('il rifiuto dice quali righe',
 t('una sola riga che normalizza -> accettata',
   findCatalogRow([['Vongole Veraci ']], 'vongole-veraci').riga === 2);
 
-/* --- scritture perse sul form prodotto ---
- * Il salvataggio riscrive tutte e 10 le colonne e il pannello non fa polling:
- * senza confronto, un prezzo alzato nel foglio alle 9:00 tornava indietro. */
+/* --- lost writes on the product form ---
+ * The save rewrites all ten columns and the panel does not poll, so without a
+ * comparison a price raised in the sheet at 9:00 was put back to its old
+ * value. */
 console.log('--- il foglio e\' cambiato sotto la scheda ---');
 const RIGA = ['orata', 'Orata', 'pesce', 'kg', '0,5', '0,5', '12,50', 'SI', 'intero', 'orata.svg'];
 const comeLetta = {};
@@ -133,11 +134,11 @@ t('riga sparita -> si rifiuta', !sameRow(comeLetta, undefined));
 t('campo in piu\' nel foglio ignorato (solo le 10 colonne contano)',
   sameRow(comeLetta, RIGA.concat(['nota del titolare'])));
 
-/* --- parità demo/produzione (difetto #6) ---
- * Il pannello non puo' importare lib.js (niente build, e' uno script classico),
- * quindi ne RIPETE le regole. Qui le due implementazioni vengono eseguite sugli
- * stessi casi: se qualcuno cambia un limite da un lato solo, questi test
- * cadono. E' l'unica garanzia che la demo rifiuti cio' che il Worker rifiuta. */
+/* --- demo/production parity (defect #6) ---
+ * The panel cannot import lib.js (no build step, it is a classic script), so it
+ * REPEATS its rules. Here both implementations run over the same cases: change a
+ * limit on one side only and these checks fail. It is the only guarantee that
+ * demo mode refuses what the Worker refuses. */
 console.log('--- parita con web/assets/js/admin.js (difetto #6) ---');
 const srcAdmin = readFileSync(new URL('../../../web/assets/js/admin.js', import.meta.url), 'utf8');
 
@@ -176,8 +177,8 @@ t('CAMPI uguale a CATALOG_HEAD (ordine compreso)',
   specchio.limiti.CAMPI.join(','));
 t('PASSO_DEFAULT uguali', JSON.stringify(specchio.limiti.PASSO_DEFAULT) === JSON.stringify(PASSO_DEFAULT));
 
-// Verdetto, non messaggio: le frasi sono diverse (il pannello parla al titolare,
-// il Worker risponde a una API), cio' che deve coincidere e' accetta/rifiuta.
+// The verdict, not the wording: the sentences differ on purpose (the panel talks
+// to the owner, the Worker answers an API). What must agree is accept/refuse.
 const CASI_ARTICOLI = [
   ['250 kg di cozze',        [{nome:'Cozze',qta:250,unita:'kg'}]],
   ['61 righe',               Array.from({length:61},(_,i)=>({nome:'Pesce '+i,qta:1,unita:'kg'}))],
@@ -222,7 +223,7 @@ CASI_PRODOTTI.forEach(([nome, p]) => {
   }
 });
 
-// Risoluzione dell'id: la demo deve rifiutare l'ambiguita' come il Worker.
+// Resolving an id: demo mode must refuse an ambiguity just as the Worker does.
 const CASI_RIGHE = [
   ['id unico',   'spigola'],
   ['id assente', 'cozze'],
@@ -237,8 +238,8 @@ CASI_RIGHE.forEach(([nome, id]) => {
   }
 });
 
-// Confronto riga: la demo deve dare lo stesso verdetto del Worker. Il Worker
-// confronta un oggetto con una riga del foglio, la demo due oggetti.
+// Row comparison: demo mode must reach the same verdict as the Worker. The
+// Worker compares an object against a sheet row, demo compares two objects.
 const comeOggetto = (riga) => {
   const o = {};
   CATALOG_HEAD.forEach((h, i) => { o[h] = riga[i]; });
