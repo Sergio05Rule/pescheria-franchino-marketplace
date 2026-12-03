@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """QR code for the shop: SVG (and PNG) with the logo in the middle.
 
-    python3 -I tools/make_qr.py https://utente.github.io/pescheria-franchino/
+    python3 -I tools/make_qr.py https://sergio05rule.github.io/pescheria-franchino-marketplace/
 
 Why hand-rolled instead of a library: this Mac has no `qrencode`, no `qrcode`,
 no `segno` and no Pillow, and tools/ is stdlib-only by design (see
