@@ -1,0 +1,330 @@
+/* Owner panel. Loaded after app.css and reuses its variables, .testata,
+   .campo, .cta and .aiuto: the panel must feel like the same shop. */
+
+#barra-demo-admin {
+  background: var(--ko);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  padding: 7px 10px;
+}
+
+.riquadro {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  padding: 16px;
+}
+
+/* ---------- tabs ---------- */
+
+.tab-admin {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--carta);
+  border-bottom: 1px solid var(--bordo);
+  position: sticky;
+  top: 56px;
+  z-index: 15;
+}
+
+.tab-admin button {
+  flex: 1;
+  padding: 9px 4px;
+  border: 1px solid var(--bordo);
+  border-radius: 12px;
+  background: var(--sfondo);
+  color: var(--testo-tenue);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab-admin button[aria-selected="true"] {
+  background: var(--blu);
+  border-color: var(--blu);
+  color: #fff;
+}
+
+/* ---------- date picker row ---------- */
+
+.riga-data {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.riga-data input[type="date"] {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  font-size: 15px;
+  font-family: inherit;
+  border: 1px solid var(--bordo);
+  border-radius: 12px;
+  background: var(--carta);
+  color: var(--testo);
+}
+
+.btn-freccia {
+  width: 40px; height: 42px;
+  flex: 0 0 auto;
+  border: 1px solid var(--bordo);
+  border-radius: 12px;
+  background: var(--carta);
+  color: var(--blu);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-oggi {
+  flex: 0 0 auto;
+  padding: 0 12px; height: 42px;
+  border: 1px solid var(--blu);
+  border-radius: 12px;
+  background: var(--carta);
+  color: var(--blu);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.riepilogo-giorno {
+  background: var(--carta);
+  border: 2px solid var(--blu);
+  border-radius: var(--r);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.data-titolo { font-weight: 800; font-size: 17px; }
+.data-numeri { color: var(--testo-tenue); font-size: 13px; margin-top: 2px; }
+
+.azioni-giorno {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.switch { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; }
+.switch input { width: 20px; height: 20px; accent-color: var(--blu); }
+
+/* Load failure, inside the panel: an empty panel with no explanation is how a
+   network blip reads as "the thing is broken". */
+.err-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 12px 0;
+  padding: 10px 12px;
+  background: #fff4ef;
+  border: 1.5px solid var(--gambero);
+  border-radius: var(--r);
+  color: #8a2e12;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+h2.sezione, h3.sezione {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--testo-tenue);
+  margin: 18px 0 8px;
+}
+
+/* ---------- order cards ---------- */
+
+.ordine {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-left: 4px solid var(--blu);
+  border-radius: var(--r);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.ordine.archiviato { border-left-color: var(--bordo); opacity: .62; }
+
+.ordine-top { display: flex; align-items: baseline; gap: 7px; }
+.ordine-tot { margin-left: auto; font-weight: 800; color: var(--blu); }
+
+.codice-et {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--testo-tenue);
+}
+
+.codice-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 17px;
+  letter-spacing: .1em;
+  color: var(--blu);
+  background: #eef3fb;
+  border-radius: 7px;
+  padding: 1px 7px;
+}
+
+.foglio-codice { text-align: center; padding-bottom: calc(26px + var(--safe)); }
+
+.codice-grande {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  color: var(--blu);
+  background: var(--carta);
+  border: 2px dashed var(--blu);
+  border-radius: var(--r);
+  padding: 20px 10px;
+  margin: 14px 0 18px;
+}
+
+.tag {
+  background: var(--gambero);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.ordine-chi { font-size: 14px; font-weight: 600; margin-top: 4px; }
+.ordine-righe { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+.ordine-righe li { margin-bottom: 2px; }
+.ordine-note {
+  margin-top: 8px;
+  font-size: 13px;
+  background: #fff4ef;
+  border-radius: 10px;
+  padding: 7px 9px;
+}
+
+.ordine .cta.mini { margin-top: 10px; }
+
+/* ---------- buttons ---------- */
+
+/* .cta in app.css is the big uppercase shop button with a drop shadow. In the
+   panel the owner taps dozens of these a day, so reset it to a quiet control. */
+.cta.mini {
+  display: inline-flex;
+  width: auto;
+  min-height: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-radius: 12px;
+  border: 1px solid var(--blu);
+  background: var(--blu);
+  color: #fff;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.cta.mini.vuota { background: var(--carta); color: var(--blu); }
+.cta.mini.pericolo { background: var(--carta); border-color: var(--ko); color: var(--ko); padding: 8px 11px; }
+.cta.vuota { background: var(--carta); color: var(--blu); border: 1px solid var(--blu); }
+
+/* ---------- shopping list ---------- */
+
+.pivot-giorno {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.pivot-giorno h3 { margin: 0; font-size: 16px; }
+
+.tabella { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
+.tabella th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+  border-bottom: 1px solid var(--bordo);
+  padding-bottom: 5px;
+}
+.tabella td { padding: 7px 0; border-bottom: 1px solid var(--bordo); }
+.tabella .num { text-align: right; font-weight: 700; white-space: nowrap; }
+
+/* ---------- catalogue rows ---------- */
+
+.pesce-riga {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pesce-riga.non-disp { opacity: .6; }
+.pesce-riga .info { flex: 1; min-width: 120px; }
+.pesce-riga .nome { font-weight: 700; }
+.pesce-riga .dett { font-size: 13px; color: var(--testo-tenue); }
+
+/* ---------- modal sheets ---------- */
+
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(5, 18, 44, .55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.foglio {
+  background: var(--sfondo);
+  width: 100%;
+  max-width: 480px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  border-radius: 20px 20px 0 0;
+  padding: 18px 14px calc(18px + var(--safe));
+}
+
+.foglio h2 { margin: 0 0 14px; font-size: 19px; }
+.foglio h3.sezione { margin-top: 14px; }
+
+.due { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.bottoni { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.bottoni .cta { width: 100%; }
+
+.bozza-riga {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+/* The home/exit buttons in app.css are <button>; here one is an <a>. */
+a.btn-home { display: grid; place-items: center; text-decoration: none; }

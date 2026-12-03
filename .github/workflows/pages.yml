@@ -1,0 +1,66 @@
+# Pubblica SOLO web/ su GitHub Pages.
+#
+# Perché un workflow e non l'impostazione "Deploy from a branch": Pages da
+# branch serve la radice del repo o /docs, e nessuna delle due va bene — la
+# radice pubblicherebbe anche backend/, data/, docs/ e tools/, e /docs è già
+# occupata dalle decisioni di architettura. Qui si pubblica l'artefatto, quindi
+# esce solo il sito.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Un deploy per volta; non annullare quello in corso, così non resta un sito
+# pubblicato a metà.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepara il sito
+        run: |
+          set -euo pipefail
+          cp -R web sito
+          # Il pannello titolare è protetto dal PIN solo quando `apiUrl` è
+          # configurato: senza backend si apre in modalità demo a chiunque
+          # conosca l'indirizzo (dati finti, nel browser del visitatore —
+          # nessun dato dei clienti, ma un pannello che sembra vero).
+          # Finché il Worker non è in piedi resta fuori dal sito pubblicato.
+          # Per pubblicarlo: Settings → Secrets and variables → Actions →
+          # Variables → PUBBLICA_ADMIN = si
+          if [ "${{ vars.PUBBLICA_ADMIN }}" != "si" ]; then
+            rm -f sito/admin.html
+            echo "admin.html NON pubblicato (PUBBLICA_ADMIN != si)"
+          else
+            echo "admin.html pubblicato: il PIN deve essere attivo sul Worker"
+          fi
+          # Niente arnesi di verifica nel sito pubblico, per sicurezza: li
+          # copia tools/check-browser.sh solo in locale e li cancella dopo.
+          rm -f sito/_check*.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sito
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

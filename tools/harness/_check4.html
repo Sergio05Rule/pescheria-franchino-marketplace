@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="it">
+<head><meta charset="utf-8"><title>driver 4: service worker</title><style>iframe{display:none}</style></head>
+<body>
+<pre id="out">in corso…</pre>
+<div id="box"></div>
+<script>
+/* Il service worker va provato in un browser vero: in node non esiste, e le
+   proprietà che contano sono "cosa risponde quando la rete non c'è" e "cosa
+   NON deve mai venire dalla cache". La rete che cade si simula con una porta
+   morta (127.0.0.1:1), che per il worker è un'origine come un'altra. */
+var out = [];
+function check(n, c, d) { out.push((c ? 'OK   ' : 'FAIL ') + n + (c || !d ? '' : ' — ' + d)); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function until(f, ms) {
+  var lim = ms || 5000;
+  return new Promise(function (res) {
+    var t = 0, tick = async function () {
+      var v = false;
+      try { v = await f(); } catch (e) { v = false; }
+      if (v) return res(true);
+      t += 50; if (t >= lim) return res(false); setTimeout(tick, 50);
+    }; tick();
+  });
+}
+function frame(src) {
+  return new Promise(function (res) {
+    var f = document.createElement('iframe');
+    f.width = 420; f.height = 800; f.onload = function () { res(f); }; f.src = src;
+    document.getElementById('box').appendChild(f);
+  });
+}
+
+var VERSIONE = 'franchino-v11';
+
+(async function () {
+  try {
+    // Partenza pulita: un worker di un run precedente falserebbe tutto.
+    var vecchie = await navigator.serviceWorker.getRegistrations();
+    for (var r of vecchie) await r.unregister();
+    for (var k of await caches.keys()) await caches.delete(k);
+
+    // ?sw=1 perché su 127.0.0.1 il sito NON registra il worker: in sviluppo una
+    // shell cache-first servirebbe l'app.js di ieri sopra la modifica di oggi.
+    var f = await frame('index.html?sw=1');
+    var registrato = await until(async function () {
+      var regs = await navigator.serviceWorker.getRegistrations();
+      return regs.length > 0 && regs[0].active;
+    }, 8000);
+    check('il worker si registra e si attiva', registrato);
+
+    var pieno = await until(async function () {
+      var k = await caches.keys();
+      if (k.indexOf(VERSIONE + '-shell') < 0) return false;
+      var c = await caches.open(VERSIONE + '-shell');
+      return !!(await c.match('index.html', { ignoreSearch: true }));
+    }, 8000);
+    check('la shell finisce in cache', pieno);
+
+    var shell = await caches.open(VERSIONE + '-shell');
+    for (var f2 of ['index.html', 'assets/css/app.css', 'assets/js/app.js',
+                    'assets/js/config.js', 'catalog.json']) {
+      var hit = await shell.match(f2, { ignoreSearch: true });
+      check('in cache: ' + f2, !!hit);
+    }
+
+    // Una risposta che arriva dalla cache è marcata, perché la pagina deve
+    // poterlo dire al cliente quando si tratta di prezzi.
+    var css = await fetch('assets/css/app.css?v=11');
+    check('un file della shell torna dalla cache ed è marcato',
+      css.headers.get('X-Da-Cache') === '1', 'header=' + css.headers.get('X-Da-Cache'));
+
+    // Rete morta sul catalogo: deve servire l'ultima copia, marcata.
+    var finto = 'http://127.0.0.1:1/catalog.json';
+    var dati = await caches.open(VERSIONE + '-dati');
+    await dati.put(finto, new Response('{"products":[]}', { status: 200 }));
+    var fallback = await fetch(finto + '?_=' + Date.now()).catch(function () { return null; });
+    check('catalogo con la rete giù: serve la copia in cache',
+      !!fallback && fallback.headers.get('X-Da-Cache') === '1',
+      fallback ? 'header=' + fallback.headers.get('X-Da-Cache') : 'fetch rigettato');
+
+    // La proprietà che conta più di tutte: un ordine non arriva MAI dalla cache.
+    var urlOrdine = 'http://127.0.0.1:1/api';
+    await dati.put(urlOrdine, new Response('{"ok":true,"codice":"FINTO"}', { status: 200 }));
+    var postFallita = false;
+    try {
+      await fetch(urlOrdine, { method: 'POST', body: '{}' });
+    } catch (e) { postFallita = true; }
+    check('una POST non viene mai risposta dalla cache', postFallita);
+
+    // Il pannello titolare parla sempre col server.
+    var adm = await fetch('admin.html');
+    check('admin.html non viene intercettato', adm.headers.get('X-Da-Cache') === null,
+      'header=' + adm.headers.get('X-Da-Cache'));
+
+    // La barra "sei senza connessione" compare solo quando il catalogo è stantio.
+    var d = f.contentDocument;
+    check('senza rete caduta la barra offline resta nascosta',
+      d.getElementById('barra-offline').hidden === true);
+
+    f.remove();
+    for (var r2 of await navigator.serviceWorker.getRegistrations()) await r2.unregister();
+    for (var k2 of await caches.keys()) await caches.delete(k2);
+    check('si disinstalla e lascia la cache pulita',
+      (await navigator.serviceWorker.getRegistrations()).length === 0 &&
+      (await caches.keys()).length === 0);
+  } catch (e) {
+    out.push('FAIL harness — ' + (e && e.message ? e.message : e));
+  }
+  var ko = out.filter(function (r) { return r.indexOf('FAIL') === 0; }).length;
+  var tot = out.length;
+  out.push('', 'TOTALE: ' + tot + ' controlli, ' + ko + ' falliti');
+  document.getElementById('out').textContent = out.join('\n');
+  // L'esito torna anche come richiesta HTTP, che serve.py registra: --dump-dom
+  // fotografa la pagina quando scade il tempo virtuale, e il tempo virtuale non
+  // aspetta né l'attivazione di un service worker né il decoder dei barcode.
+  new Image().src = '/esito/' + encodeURIComponent(out.join('\n'));
+})();
+</script>
+</body>
+</html>

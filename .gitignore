@@ -1,0 +1,57 @@
+# Questo repo è PUBBLICO. Niente credenziali, niente dati dei clienti.
+# I segreti vivono in ~/.claude/pescheria-franchino.secrets.env e, a regime,
+# nelle Script Properties di Apps Script. Vedi backend/DEPLOY.md.
+
+# --- credenziali, in qualunque forma ---
+*.secrets*
+*.env
+.env*
+secrets*
+*credential*
+*token*
+*.pem
+*.key
+*.p12
+
+# --- dati reali dei clienti: non devono mai entrare nel repo ---
+# Il foglio vendite del titolare e qualsiasi export degli ordini.
+*Abascià*
+*Abascia*
+ordini-export*
+clienti*
+
+# --- macOS / editor ---
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+*.swp
+*~
+.vscode/
+.idea/
+
+# --- toolchain del Worker ---
+node_modules/
+.wrangler/
+dist/
+package-lock.json
+
+# --- chiave del service account Google: MAI nel repo ---
+*service-account*.json
+*-key.json
+client_secret*.json
+
+# --- Python ---
+__pycache__/
+*.pyc
+
+# --- lavoro locale ---
+build.log
+*.log
+tmp/
+
+# --- artefatti rigenerabili con tools/make_sheets.py ---
+# Il foglio B contiene ordini demo con nomi finti; si rigenera in un secondo.
+data/foglio-*.xlsx
+data/merce-input-titolare.xlsx
+data/pescheria-franchino-foglio.xlsx

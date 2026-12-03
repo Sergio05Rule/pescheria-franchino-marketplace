@@ -1,0 +1,48 @@
+name = "franchino-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Analytics only; no request bodies are logged.
+[observability]
+enabled = true
+
+# --- Non-secret configuration ------------------------------------------------
+# Secrets are NOT here. They go in with `wrangler secret put` and never touch
+# the repo: ADMIN_PIN, SESSION_SECRET, TURNSTILE_SECRET, TELEGRAM_TOKEN,
+# GOOGLE_SA_EMAIL, GOOGLE_SA_PRIVATE_KEY. See ../DEPLOY.md.
+[vars]
+TIMEZONE = "Europe/Rome"
+
+# Only this origin may call the API. '*' would let a stolen admin token be
+# replayed from any page; set it to the real GitHub Pages URL at deploy time.
+ALLOWED_ORIGIN = "http://127.0.0.1:8777"
+
+# Orders sheet id. Not a secret (the sheet is private and permissions, not
+# obscurity, protect it) but kept out of the public repo all the same — set it
+# with `wrangler secret put ORDERS_SHEET_ID` if you prefer.
+ORDERS_SHEET_ID = ""
+CATALOG_SHEET_ID = ""
+
+TELEGRAM_CHAT_ID = ""
+
+# Opening days per shop, mirroring web/assets/js/config.js. 0=Sunday..6=Saturday.
+# The server re-derives the shop from the day so a crafted request cannot book
+# a closed one.
+SEDI = '[{"id":"grassano","nome":"Grassano","giorni":[1,3,5]},{"id":"grottole","nome":"Grottole","giorni":[2,4]}]'
+
+# Circuit breaker: bounds the damage of anything that gets past Turnstile.
+MAX_ORDINI_GIORNO = "300"
+MAX_ORDINI_TELEFONO = "5"
+
+# --- KV: failed PIN attempts and the orders kill switch ----------------------
+# Create it once:  wrangler kv namespace create RATE
+# then paste the id below.
+[[kv_namespaces]]
+binding = "RATE"
+id = ""
+
+# --- Nightly privacy sweep ---------------------------------------------------
+# Deletes orders older than the retention window. Keeps customer names and
+# phone numbers from piling up, and keeps the sheet small enough to stay fast.
+[triggers]
+crons = ["30 2 * * *"]

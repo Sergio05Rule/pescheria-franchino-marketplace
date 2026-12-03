@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#013080">
+<title>da Franchino — Prenota il pesce</title>
+<meta name="description" content="Prenota il tuo pesce da Franchino e ritiralo il prossimo giorno di apertura. Nessuna registrazione, nessun pagamento online.">
+<meta name="robots" content="index, follow">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<!-- ?v= is a cache buster: BUMP IT whenever app.css or app.js changes, or
+     returning customers keep the old file. No build step means no hashing. -->
+<link rel="stylesheet" href="assets/css/app.css?v=11">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- Promo, from config.promo. Only when the backend is live: never advertise
+       a discount on a site that cannot take an order. -->
+  <div id="barra-promo" class="barra-promo" hidden></div>
+
+  <!-- Visible only while the catalogue carries placeholder prices -->
+  <div id="barra-demo" hidden>⚠️ Prezzi di esempio — non ancora definitivi</div>
+
+  <!-- Fail loud: a live backend with no anti-bot key means the anonymous order
+       endpoint is unprotected. Shown to the owner, not a silent log line. -->
+  <div id="barra-insicura" hidden>🚨 ATTENZIONE: Turnstile non configurato —
+    l'invio ordini è esposto. Non diffondere il QR code.</div>
+
+  <!-- Shown when products were dropped from a stored cart because they sold out -->
+  <div id="avviso-rimossi" class="avviso-rimossi" hidden></div>
+
+  <!-- The service worker had to serve the catalogue from its cache. Prices are
+       retyped every morning, so saying nothing would be the site lying about
+       the one number the customer cares about. -->
+  <div id="barra-offline" class="avviso-rimossi" hidden>📴 Sei senza connessione:
+    questi sono i prezzi dell'ultimo aggiornamento e potrebbero essere cambiati.</div>
+
+  <!-- ============ 1. HOME ============ -->
+  <section id="screen-home" class="home">
+    <img src="assets/img/logo.jpg" alt="Pescheria da Franchino, pesce fresco ogni giorno, dal 1963" width="300" height="300">
+    <div class="ritiro">
+      <strong id="ritiro-titolo">Ritiro al prossimo giorno di apertura</strong>
+      <span id="ritiro-testo"></span>
+      <div id="sedi-giorni" class="sedi-giorni"></div>
+    </div>
+    <button class="cta" id="btn-spesa">🛒 Facciamo la spesa</button>
+    <div id="avviso-chiuso" class="ritiro" hidden style="border-color:#e8552f;background:rgba(232,85,47,.22)">
+      <strong>Prenotazioni chiuse</strong>
+      <span>In questo momento non è possibile prenotare. Riprova più tardi.</span>
+    </div>
+  </section>
+
+  <!-- ============ 2. CATALOGUE ============ -->
+  <section id="screen-shop" hidden>
+    <header class="testata">
+      <button class="btn-indietro" id="btn-shop-indietro" aria-label="Torna alla home">←</button>
+      <h1>Facciamo la spesa</h1>
+      <button class="btn-home" data-home aria-label="Torna alla home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2.4 1 11.7h3.2v9.9h15.6v-9.9H23L12 2.4Zm-1.9 19.2v-5.5h3.8v5.5h-3.8Z"/></svg></button>
+    </header>
+    <nav class="tab-cat" id="tab-cat" role="tablist" aria-label="Categorie"></nav>
+    <div id="griglia" class="griglia"></div>
+    <div id="caricamento" class="caricamento">Carico il banco…</div>
+  </section>
+
+  <!-- ============ 3. CART ============ -->
+  <section id="screen-cart" hidden>
+    <header class="testata">
+      <button class="btn-indietro" id="btn-cart-indietro" aria-label="Torna al banco">←</button>
+      <h1>Il tuo carrello</h1>
+      <button class="btn-home" data-home aria-label="Torna alla home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2.4 1 11.7h3.2v9.9h15.6v-9.9H23L12 2.4Zm-1.9 19.2v-5.5h3.8v5.5h-3.8Z"/></svg></button>
+    </header>
+    <div class="contenuto">
+      <!-- Total and price caveat sit ABOVE the lines: the estimate is the thing
+           the customer must read before scrolling, not a footnote under it. -->
+      <div id="carrello-totale" class="testa-totale" hidden>
+        <div class="totale">
+          <span>Totale stimato</span>
+          <b id="totale-cart">0,00 €</b>
+        </div>
+      </div>
+      <div id="righe-carrello"></div>
+
+      <button class="btn-svuota" id="btn-svuota" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M9 3h6l1 2h5v2H3V5h5l1-2Zm-4 6h14l-1 11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 9Zm4 2v9h2v-9H9Zm4 0v9h2v-9h-2Z"/>
+        </svg>
+        Svuota tutto il carrello
+      </button>
+
+      <div id="carrello-vuoto" class="vuoto" hidden>
+        <div class="faccia">🐟</div>
+        <p>Il carrello è vuoto.</p>
+        <button class="cta piena" id="btn-torna-banco">Vai al banco</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. CHECKOUT ============ -->
+  <section id="screen-checkout" hidden>
+    <header class="testata">
+      <button class="btn-indietro" id="btn-check-indietro" aria-label="Torna al carrello">←</button>
+      <h1>Ultimo passo</h1>
+      <button class="btn-home" data-home aria-label="Torna alla home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2.4 1 11.7h3.2v9.9h15.6v-9.9H23L12 2.4Zm-1.9 19.2v-5.5h3.8v5.5h-3.8Z"/></svg></button>
+    </header>
+    <div class="contenuto">
+      <form id="form-ordine" novalidate autocomplete="on">
+        <label class="campo">
+          <span>Nome e cognome</span>
+          <input type="text" id="in-nome" name="name" autocomplete="name" required
+                 enterkeyhint="next" placeholder="Mario Rossi" maxlength="60">
+          <div class="errore-testo" id="err-nome" hidden>Scrivi il tuo nome.</div>
+        </label>
+
+        <label class="campo">
+          <span>Numero di telefono</span>
+          <input type="tel" id="in-tel" name="tel" autocomplete="tel" required
+                 inputmode="tel" enterkeyhint="done" placeholder="333 1234567" maxlength="24">
+          <div class="aiuto">Serve solo per avvisarti se manca qualcosa.</div>
+          <div class="errore-testo" id="err-tel" hidden>Scrivi un numero di telefono valido.</div>
+        </label>
+
+        <label class="campo" id="campo-ritiro">
+          <span>Quando e dove ritiri?</span>
+          <select id="in-ritiro"></select>
+          <div class="aiuto">Il giorno decide il paese: ci alterniamo tra Grassano e Grottole 🌊</div>
+          <div class="errore-testo" id="err-ritiro" hidden>Scegli il giorno di ritiro.</div>
+        </label>
+
+        <div class="avviso-prezzo" id="avviso-chiuso-periodo" hidden>
+          🐟 In questo periodo siamo chiusi, quindi non ci sono giorni di ritiro
+          disponibili. Riprova tra qualche giorno, oppure chiamaci: troviamo noi
+          una soluzione.
+        </div>
+
+        <label class="campo">
+          <span>Note (facoltativo)</span>
+          <textarea id="in-note" maxlength="300" placeholder="Qualcosa che devo sapere?"></textarea>
+        </label>
+
+        <!-- Honeypot: invisible to humans, filled by naive bots -->
+        <input type="text" id="in-esca" tabindex="-1" autocomplete="off"
+               aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+
+        <div class="totale">
+          <span>Totale stimato</span>
+          <b id="totale-check">0,00 €</b>
+        </div>
+        <div class="avviso-prezzo">
+          <p>🐟 Quello che leggi qui è solo una <strong>stima fredda</strong>, fatta di numeri e
+            previsioni sul costo della materia prima.</p>
+          <p>Quello che pagherai e che ti porti a casa è la parte amorevole: al ritiro
+            <strong>Marco e Ciccio ci mettono del loro</strong> come sempre, e lo sconto te lo trovi
+            già lì senza doverlo chiedere.</p>
+          <p>Ti aspettiamo al banco, che il meglio comincia quando ci rivediamo. 💙</p>
+        </div>
+        <!-- Turnstile mounts here, only when a site key is configured. The
+             order endpoint is anonymous by construction: Apps Script cannot
+             accept an Authorization header without triggering a CORS preflight
+             it is unable to answer, so this is the only gate available. -->
+        <div id="turnstile" class="turnstile"></div>
+
+        <div class="errore-testo" id="err-invio" hidden></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ 5. DONE ============ -->
+  <section id="screen-done" hidden>
+    <header class="testata">
+      <h1>Prenotazione</h1>
+      <button class="btn-home" data-home aria-label="Torna alla home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2.4 1 11.7h3.2v9.9h15.6v-9.9H23L12 2.4Zm-1.9 19.2v-5.5h3.8v5.5h-3.8Z"/></svg></button>
+    </header>
+    <div class="fatto">
+      <div class="spunta">✓</div>
+      <h2>Prenotazione ricevuta</h2>
+      <p>Ti aspettiamo al banco. Non devi fare altro.</p>
+      <div class="codice" id="codice-ordine">—</div>
+      <p class="aiuto" id="done-ritiro"></p>
+      <div style="margin-top:22px;display:grid;gap:10px">
+        <button class="cta piena" id="btn-whatsapp" hidden>💬 Manda il riepilogo su WhatsApp</button>
+        <button class="cta piena" id="btn-nuovo">Fai un'altra prenotazione</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STICKY CART BAR ============ -->
+  <div class="barra-carrello" id="barra-carrello" hidden>
+    <div class="riepilogo">
+      <span id="barra-articoli">0 articoli</span>
+      <b id="barra-totale">0,00 €</b>
+    </div>
+    <button class="cta piena" id="btn-barra">Vedi il carrello</button>
+  </div>
+
+  <div class="pie" id="pie">
+    da Franchino · Pesce fresco ogni giorno · dal 1963<br>
+    Nome e telefono servono solo a preparare il tuo ordine e vengono cancellati dopo pochi giorni.<br>
+    <a class="link-admin" href="admin.html">Area titolare</a>
+  </div>
+
+</div>
+
+<script src="assets/js/config.js?v=11"></script>
+<script src="assets/js/app.js?v=11"></script>
+</body>
+</html>

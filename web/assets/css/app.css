@@ -1,0 +1,478 @@
+/* Pescheria da Franchino — mobile-first, no framework, no build step.
+   Brand blue #013080 sampled from the logo. */
+
+:root {
+  --blu: #013080;
+  --blu-scuro: #012259;
+  --blu-chiaro: #1a56c4;
+  --gambero: #e8552f;
+  --sfondo: #f2f6fc;
+  --carta: #ffffff;
+  --testo: #10203d;
+  --testo-tenue: #5a6b85;
+  --bordo: #dde5f2;
+  --ok: #1e8a4c;
+  --ko: #c22f22;
+  --r: 16px;
+  --barra-h: 76px;
+  --safe: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--sfondo);
+  color: var(--testo);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+  overscroll-behavior-y: none;
+}
+
+#app {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: var(--sfondo);
+  position: relative;
+}
+
+[hidden] { display: none !important; }
+
+button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+
+/* ---------- demo price warning ---------- */
+
+#barra-demo {
+  background: var(--gambero);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: .04em;
+  text-align: center;
+  padding: 8px 12px;
+  text-transform: uppercase;
+}
+
+/* ---------- top bar ---------- */
+
+.testata {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--blu);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  min-height: 56px;
+}
+
+.testata h1 { font-size: 18px; margin: 0; font-weight: 700; flex: 1; }
+
+.btn-indietro {
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .14);
+  font-size: 22px; line-height: 1;
+}
+
+/* ---------- home ---------- */
+
+.home {
+  min-height: 100dvh;
+  background: var(--blu);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 28px 20px calc(28px + var(--safe));
+  text-align: center;
+}
+
+.home img { width: min(78%, 300px); height: auto; border-radius: 24px; }
+
+.home .ritiro {
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  width: 100%;
+}
+
+.home .ritiro strong { display: block; font-size: 16px; margin-bottom: 4px; }
+.home .ritiro span { font-size: 14px; opacity: .9; }
+
+/* One line per shop with its weekdays, filled by riempiSedi(). */
+.sedi-giorni {
+  margin-top: 12px;
+  display: grid;
+  gap: 7px;
+  text-align: left;
+}
+
+.sede-riga {
+  background: rgba(255, 255, 255, .13);
+  border-radius: 11px;
+  padding: 8px 11px;
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+
+.sede-riga b { display: block; font-size: 15px; margin-bottom: 1px; }
+.sede-riga span { opacity: .92; }
+
+/* ---------- big call to action ---------- */
+
+.cta {
+  width: 100%;
+  min-height: 66px;
+  border-radius: var(--r);
+  background: #fff;
+  color: var(--blu);
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .22);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+
+.cta:active { transform: scale(.985); }
+.cta.piena { background: var(--blu); color: #fff; }
+.cta[disabled] { opacity: .45; box-shadow: none; }
+
+/* ---------- category tabs ---------- */
+
+.tab-cat {
+  position: sticky;
+  top: 56px;
+  z-index: 15;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 12px;
+  background: var(--sfondo);
+  border-bottom: 1px solid var(--bordo);
+  scrollbar-width: none;
+}
+
+.tab-cat::-webkit-scrollbar { display: none; }
+
+.tab-cat button {
+  flex: 0 0 auto;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid var(--bordo);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tab-cat button[aria-selected="true"] {
+  background: var(--blu);
+  border-color: var(--blu);
+  color: #fff;
+}
+
+/* ---------- product grid ---------- */
+
+.griglia {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px;
+  padding-bottom: calc(var(--barra-h) + 24px + var(--safe));
+}
+
+.card {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.card.in-carrello { border-color: var(--blu); box-shadow: 0 0 0 2px rgba(1, 48, 128, .18); }
+.card.esaurito { opacity: .55; }
+
+.card .foto {
+  aspect-ratio: 1 / 1;
+  background: #e7eefb;
+  display: grid;
+  place-items: center;
+  font-size: 48px;
+  overflow: hidden;
+}
+
+.card .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.card .corpo { padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.card .nome { font-weight: 700; font-size: 15px; line-height: 1.2; }
+.card .prezzo { font-size: 14px; color: var(--testo-tenue); font-weight: 600; }
+
+.tag-esaurito {
+  position: absolute; top: 8px; left: 8px;
+  background: var(--ko); color: #fff;
+  font-size: 11px; font-weight: 800; text-transform: uppercase;
+  padding: 4px 8px; border-radius: 8px;
+}
+
+/* ---------- add / stepper ---------- */
+
+.aggiungi {
+  margin-top: 8px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--blu);
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+
+.stepper {
+  margin-top: 8px;
+  height: 44px;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  background: var(--blu);
+  color: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.stepper button { height: 44px; font-size: 24px; font-weight: 700; color: #fff; }
+.stepper .qta { text-align: center; font-weight: 800; font-size: 15px; }
+
+/* ---------- preparation chips ---------- */
+
+.prep { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+
+.prep button {
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 8px;
+  background: #eef3fb;
+  border: 1.5px solid var(--bordo);
+  color: var(--testo-tenue);
+}
+
+.prep button[aria-pressed="true"] {
+  background: #fff;
+  border-color: var(--blu);
+  color: var(--blu);
+}
+
+/* ---------- sticky cart bar ---------- */
+
+.barra-carrello {
+  position: fixed;
+  bottom: 0;
+  left: 0; right: 0;
+  z-index: 30;
+  max-width: 480px;
+  margin: 0 auto;
+  background: var(--carta);
+  border-top: 1px solid var(--bordo);
+  box-shadow: 0 -6px 20px rgba(1, 48, 128, .12);
+  padding: 10px 12px calc(10px + var(--safe));
+}
+
+.barra-carrello .riepilogo {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 14px; color: var(--testo-tenue); font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.barra-carrello .riepilogo b { color: var(--testo); font-size: 17px; }
+
+/* ---------- lists (cart / checkout) ---------- */
+
+.contenuto { padding: 12px; padding-bottom: calc(var(--barra-h) + 24px + var(--safe)); }
+
+.riga {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  padding: 12px;
+  margin-bottom: 10px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.riga .mini { width: 52px; height: 52px; border-radius: 12px; background: #e7eefb; display: grid; place-items: center; font-size: 26px; flex: 0 0 auto; overflow: hidden; }
+.riga .mini img { width: 100%; height: 100%; object-fit: cover; }
+.riga .info { flex: 1; min-width: 0; }
+.riga .info .nome { font-weight: 700; font-size: 16px; }
+.riga .info .dett { font-size: 13px; color: var(--testo-tenue); }
+.riga .tot { font-weight: 800; white-space: nowrap; }
+
+.riga .stepper { margin: 0; width: 124px; flex: 0 0 auto; grid-template-columns: 38px 1fr 38px; height: 38px; }
+.riga .stepper button { height: 38px; font-size: 20px; }
+.riga .stepper .qta { font-size: 13px; }
+
+.totale {
+  background: var(--carta);
+  border: 2px solid var(--blu);
+  border-radius: var(--r);
+  padding: 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.totale span { font-weight: 700; }
+.totale b { font-size: 24px; color: var(--blu); }
+
+/* Total block at the head of the cart, above the lines. */
+.testa-totale { margin-bottom: 14px; }
+
+/* Empty-the-cart: unmistakable in wording and colour, but outlined rather than
+   solid, so it never competes with the button that moves the order forward. */
+.btn-svuota {
+  width: 100%;
+  margin-top: 6px;
+  padding: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 2px solid var(--ko);
+  border-radius: var(--r);
+  background: var(--carta);
+  color: var(--ko);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-svuota svg { width: 19px; height: 19px; fill: currentColor; flex: 0 0 auto; }
+.btn-svuota:active { background: #fdecea; }
+
+/* Home button, right side of every header except the home screen. The house is
+   an inline SVG: the ⌂ glyph renders as a faint box on most phones. */
+.btn-home {
+  margin-left: auto;
+  width: 34px; height: 34px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  cursor: pointer;
+  padding: 0;
+}
+.btn-home svg { width: 19px; height: 19px; fill: currentColor; display: block; }
+.btn-home:active { background: rgba(255, 255, 255, .32); }
+
+.link-admin {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--testo-tenue);
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.avviso-prezzo {
+  margin-top: 10px;
+  background: #fff4ef;
+  border: 1.5px solid var(--gambero);
+  color: #8a2e12;
+  border-radius: var(--r);
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The checkout version is three short paragraphs, not one block. */
+.avviso-prezzo p { margin: 0 0 9px; }
+.avviso-prezzo p:last-child { margin-bottom: 0; }
+
+.turnstile:not(:empty) { margin: 14px 0 4px; display: flex; justify-content: center; }
+
+/* Promo: inviting, not alarming — the warning bars own red and orange. */
+.barra-promo {
+  background: var(--ok);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: center;
+  padding: 9px 12px;
+  letter-spacing: .01em;
+}
+
+.avviso-rimossi {
+  background: #fff4ef;
+  color: #8a2e12;
+  border-bottom: 2px solid var(--gambero);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  padding: 9px 12px;
+  line-height: 1.35;
+}
+
+/* Deliberately loud: this bar means the order endpoint is unprotected. */
+#barra-insicura {
+  background: var(--ko);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+  padding: 9px 12px;
+  line-height: 1.35;
+}
+
+/* ---------- form ---------- */
+
+label.campo { display: block; margin-bottom: 14px; }
+label.campo > span { display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+
+input[type="text"], input[type="tel"], textarea, select {
+  width: 100%;
+  font: inherit;
+  padding: 14px;
+  border: 1.5px solid var(--bordo);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--testo);
+}
+
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--blu); box-shadow: 0 0 0 3px rgba(1, 48, 128, .12); }
+input.errore, select.errore { border-color: var(--ko); box-shadow: 0 0 0 3px rgba(194, 47, 34, .12); }
+textarea { min-height: 84px; resize: vertical; }
+
+.aiuto { font-size: 13px; color: var(--testo-tenue); margin-top: 5px; }
+.errore-testo { color: var(--ko); font-size: 13px; font-weight: 700; margin-top: 5px; }
+
+/* ---------- confirmation ---------- */
+
+.fatto { text-align: center; padding: 36px 20px; }
+.fatto .spunta { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; font-size: 46px; }
+.fatto h2 { margin: 0 0 8px; font-size: 24px; }
+.codice { font-size: 32px; font-weight: 900; letter-spacing: .08em; color: var(--blu); margin: 14px 0; }
+
+/* ---------- misc ---------- */
+
+.vuoto { text-align: center; padding: 56px 24px; color: var(--testo-tenue); }
+.vuoto .faccia { font-size: 54px; margin-bottom: 12px; }
+
+.caricamento { text-align: center; padding: 60px 20px; color: var(--testo-tenue); font-weight: 600; }
+
+.pie { text-align: center; font-size: 12px; color: var(--testo-tenue); padding: 18px 16px calc(24px + var(--safe)); }
+.pie a { color: var(--blu); }

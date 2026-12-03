@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="it">
+<head><meta charset="utf-8"><title>driver 1: i 10 difetti</title><style>iframe{display:none}</style></head>
+<body>
+<pre id="out">in corso…</pre>
+<div id="box"></div>
+<script>
+var out = [];
+function check(n, c, d) { out.push((c ? 'OK   ' : 'FAIL ') + n + (c || !d ? '' : ' — ' + d)); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function until(f, ms) {
+  var lim = ms || 3000;
+  return new Promise(function (res) {
+    var t = 0, tick = function () {
+      var v = false; try { v = f(); } catch (e) { v = false; }
+      if (v) return res(true);
+      t += 25; if (t >= lim) return res(false); setTimeout(tick, 25);
+    }; tick();
+  });
+}
+function frame(src) {
+  return new Promise(function (res) {
+    var f = document.createElement('iframe');
+    f.width = 420; f.height = 800; f.onload = function () { res(f); }; f.src = src;
+    document.getElementById('box').appendChild(f);
+  });
+}
+function riga(doc, nome) {
+  return Array.prototype.filter.call(doc.querySelectorAll('#lista-catalogo .pesce-riga'),
+    function (r) { return r.textContent.indexOf(nome) >= 0; })[0] || null;
+}
+function bottone(r, t) {
+  return Array.prototype.filter.call(r.querySelectorAll('button'),
+    function (b) { return b.textContent.trim() === t; })[0] || null;
+}
+function cambia(el, v) { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }
+var KEY = 'franchino.demoAdmin.v1';
+function store() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+
+function seed(extra) {
+  var db = {
+    orders: [], ordiniAperti: true, seeded: true,
+    catalog: [
+      { id: 'Orata ', nome: 'Orata', categoria: 'pesce', unita: 'kg', passo: '0.5',
+        minimo: '0.5', prezzo: '14', disponibile: 'SI', preparazioni: 'intero', immagine: '' },
+      { id: 'vongole', nome: 'Vongole', categoria: 'molluschi', unita: 'kg', passo: '0.5',
+        minimo: '0.5', prezzo: '9', disponibile: 'SI', preparazioni: '', immagine: '' },
+      { id: 'ostriche', nome: 'Ostriche', categoria: 'frutti', unita: 'Kg', passo: '1',
+        minimo: '1', prezzo: '20', disponibile: 'SI', preparazioni: '', immagine: '' }
+    ]
+  };
+  Object.keys(extra || {}).forEach(function (k) { db[k] = extra[k]; });
+  localStorage.setItem(KEY, JSON.stringify(db));
+}
+
+async function demoTests() {
+  seed();
+  var f = await frame('admin.html');
+  var d = f.contentDocument, w = f.contentWindow;
+  w.alert = function (m) { (w.__alerts = w.__alerts || []).push(String(m)); };
+  await until(function () { return d.querySelectorAll('#lista-catalogo .pesce-riga').length >= 3; });
+  check('demo: pannello aperto senza login', d.getElementById('screen-admin').hidden === false);
+  check('demo: barra demo visibile', d.getElementById('barra-demo-admin').hidden === false);
+  check('demo: 3 prodotti disegnati', d.querySelectorAll('#lista-catalogo .pesce-riga').length === 3);
+  check('#8 sezione «Altre categorie» presente',
+    d.getElementById('lista-catalogo').textContent.indexOf('Altre categorie') >= 0);
+  check('#8 il prodotto orfano e\' elencato e ha i bottoni',
+    !!riga(d, 'Vongole') && !!bottone(riga(d, 'Vongole'), 'Esaurisci'));
+
+  bottone(riga(d, 'Vongole'), 'Modifica').click();
+  await wait(30);
+  check('#8 categoria fuori elenco conservata nella select',
+    d.getElementById('p-cat').value === 'molluschi', d.getElementById('p-cat').value);
+  d.getElementById('btn-annulla-pesce').click();
+
+  bottone(riga(d, 'Ostriche'), 'Modifica').click();
+  await wait(30);
+  check('#8 unita "Kg" normalizzata a kg, non vuota',
+    d.getElementById('p-unita').value === 'kg', d.getElementById('p-unita').value);
+  d.getElementById('btn-annulla-pesce').click();
+
+  d.getElementById('btn-nuovo-pesce').click();
+  await wait(30);
+  check('#7 nuovo pesce: passo iniziale 0,5 su kg', d.getElementById('p-passo').value === '0,5');
+  cambia(d.getElementById('p-unita'), 'conf');
+  check('#7 passando a confezione il passo diventa 1',
+    d.getElementById('p-passo').value === '1' && d.getElementById('p-minimo').value === '1');
+  d.getElementById('p-passo').value = '0,25';
+  cambia(d.getElementById('p-unita'), 'kg');
+  check('#7 un passo scelto a mano non viene sovrascritto',
+    d.getElementById('p-passo').value === '0,25');
+
+  d.getElementById('p-nome').value = 'Orata nuova';
+  d.getElementById('p-id').value = 'orata';
+  cambia(d.getElementById('p-unita'), 'kg');
+  d.getElementById('form-pesce').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await wait(60);
+  check('#5 id "orata" contro "Orata " nel foglio: rifiutato',
+    d.getElementById('err-pesce').hidden === false &&
+    d.getElementById('err-pesce').textContent.indexOf('Esiste') >= 0,
+    d.getElementById('err-pesce').textContent);
+  check('#5 nessun prodotto creato', store().catalog.length === 3);
+
+  d.getElementById('p-id').value = 'nuovo';
+  d.getElementById('p-nome').value = 'Nuovo';
+  d.getElementById('p-prezzo').value = '-5';
+  d.getElementById('form-pesce').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await wait(60);
+  check('#10 prezzo negativo rifiutato con messaggio',
+    d.getElementById('err-pesce').hidden === false &&
+    /negativ/i.test(d.getElementById('err-pesce').textContent),
+    d.getElementById('err-pesce').textContent);
+  check('#10 nessun prodotto creato col prezzo negativo', store().catalog.length === 3);
+  d.getElementById('btn-annulla-pesce').click();
+
+  d.getElementById('btn-nuovo-ordine').click();
+  await wait(30);
+  d.getElementById('o-qta').value = 'mezzo chilo';
+  d.getElementById('btn-add-riga').click();
+  await wait(30);
+  check('#10 "mezzo chilo" non aggiunge nulla MA lo dice',
+    d.getElementById('err-ordine').hidden === false &&
+    d.getElementById('o-righe').textContent.indexOf('Nessun articolo') >= 0);
+
+  d.getElementById('o-qta').value = '250';
+  d.getElementById('btn-add-riga').click();
+  await wait(30);
+  check('#6 250 kg rifiutati anche in demo',
+    d.getElementById('err-ordine').hidden === false &&
+    d.getElementById('err-ordine').textContent.indexOf('200') >= 0,
+    d.getElementById('err-ordine').textContent);
+
+  d.getElementById('o-qta').value = '1,5';
+  d.getElementById('btn-add-riga').click();
+  await wait(30);
+  var prima = store().orders.length;
+  var reg = d.getElementById('btn-registra-ordine');
+  reg.click(); reg.click();
+  await wait(150);
+  check('#1 doppio tocco su Registra: un solo ordine',
+    store().orders.length === prima + 1, prima + ' -> ' + store().orders.length);
+  check('#1 il codice viene mostrato',
+    d.getElementById('velo-codice').hidden === false &&
+    /\w/.test(d.getElementById('codice-nuovo').textContent));
+  check('#1 e la modale dice «Ordine registrato»',
+    /Ordine registrato/.test(d.getElementById('titolo-codice').textContent),
+    d.getElementById('titolo-codice').textContent);
+
+  d.getElementById('btn-chiudi-codice').click();
+  d.getElementById('btn-nuovo-pesce').click();
+  await wait(30);
+  check('#4 (premessa) la scheda prodotto e\' aperta', d.getElementById('velo-pesce').hidden === false);
+  d.getElementById('btn-esci').click();
+  await wait(50);
+  var veli = Array.prototype.filter.call(d.querySelectorAll('.velo'),
+    function (v) { return v.hidden === false; });
+  check('#4 uscendo si chiudono tutte le modali', veli.length === 0, veli.length + ' aperte');
+  check('#4 torna la schermata del PIN', d.getElementById('screen-login').hidden === false);
+  check('#4 lo stato viene azzerato', d.getElementById('lista-catalogo').children.length === 0);
+
+  // Esaurisci in demo: deve funzionare davvero sul singolo campo.
+  f.remove();
+  seed();
+  var g = await frame('admin.html');
+  var dg = g.contentDocument;
+  await until(function () { return dg.querySelectorAll('#lista-catalogo .pesce-riga').length >= 3; });
+  bottone(riga(dg, 'Vongole'), 'Esaurisci').click();
+  await until(function () {
+    return store().catalog.filter(function (p) { return p.id === 'vongole'; })[0].disponibile === 'NO';
+  });
+  var v = store().catalog.filter(function (p) { return p.id === 'vongole'; })[0];
+  check('#2 «Esaurisci» in demo cambia solo la disponibilita\'',
+    v.disponibile === 'NO' && v.prezzo === '9' && v.preparazioni === '', JSON.stringify(v));
+  g.remove();
+}
+
+async function clienteTests() {
+  seed({ ordiniAperti: false });
+  var f = await frame('index.html');
+  var d = f.contentDocument;
+  await until(function () { return d.getElementById('caricamento').hidden; }, 4000);
+  check('#9 interruttore spento in demo: "Facciamo la spesa" disabilitato',
+    d.getElementById('btn-spesa').disabled === true);
+  check('#9 interruttore spento in demo: avviso visibile',
+    d.getElementById('avviso-chiuso').hidden === false);
+  f.remove();
+
+  var f2 = await frame('index.html#shop');
+  var d2 = f2.contentDocument;
+  await until(function () { return d2.getElementById('caricamento').hidden; }, 4000);
+  check('#9 con le prenotazioni chiuse #shop non e\' aggirabile',
+    d2.getElementById('screen-home').hidden === false &&
+    d2.getElementById('screen-shop').hidden === true);
+  f2.remove();
+
+  seed({ ordiniAperti: true });
+  var f3 = await frame('index.html');
+  var d3 = f3.contentDocument;
+  await until(function () { return d3.getElementById('caricamento').hidden; }, 4000);
+  check('#9 interruttore acceso: il sito vende',
+    d3.getElementById('btn-spesa').disabled === false &&
+    d3.getElementById('avviso-chiuso').hidden === true);
+  f3.remove();
+}
+
+var piano = { rifiuta: {}, token: 'tok-1' };
+window.__mockHandler = function (b) {
+  if (piano.rifiuta[b.action]) return { __reject: true };
+  if (piano.scaduta) return { ok: false, error: 'sessione scaduta', scaduta: true };
+  switch (b.action) {
+    case 'adminLogin': return { ok: true, token: piano.token };
+    case 'adminOrders': return { ok: true, date: b.date, ordiniAperti: true, orders: [] };
+    case 'adminPivot': return { ok: true, days: [] };
+    case 'adminCatalog': return { ok: true, products: [
+      { riga: 2, id: 'orata', nome: 'Orata', categoria: 'pesce', unita: 'kg', passo: '0.5',
+        minimo: '0.5', prezzo: '14', disponibile: 'SI', preparazioni: '', immagine: '' }] };
+    case 'adminAddOrder': return { ok: true, codice: 'ABCDE' };
+    case 'adminSetAvailability': return { ok: true, disponibile: b.disponibile };
+    case 'adminUpsertProduct': return { ok: true, updated: true };
+    case 'adminToggleOrders': return { ok: true, ordiniAperti: !!b.aperti };
+    default: return { ok: true };
+  }
+};
+
+async function reteTests() {
+  sessionStorage.clear();
+  piano = { rifiuta: { adminCatalog: true }, token: 'tok-ok' };
+  var f = await frame('_check-admin.html');
+  var d = f.contentDocument;
+  d.getElementById('in-pin').value = '1234';
+  d.getElementById('form-pin').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await until(function () { return d.getElementById('err-panel').hidden === false; });
+  check('#3 rete caduta dopo il login: pannello visibile con avviso',
+    d.getElementById('screen-admin').hidden === false &&
+    d.getElementById('err-panel-testo').textContent.length > 10);
+  check('#3 il token NON viene buttato via',
+    sessionStorage.getItem('franchino.adminToken') === 'tok-ok');
+  check('#3 il messaggio non finisce nel login nascosto', d.getElementById('err-pin').hidden === true);
+
+  piano.rifiuta = {};
+  d.getElementById('btn-riprova').click();
+  await until(function () { return d.querySelectorAll('#lista-catalogo .pesce-riga').length > 0; });
+  check('#3 «Riprova» ricarica i dati',
+    d.querySelectorAll('#lista-catalogo .pesce-riga').length === 1 &&
+    d.getElementById('err-panel').hidden === true);
+
+  piano.rifiuta = { adminSetAvailability: true };
+  var sw = bottone(riga(d, 'Orata'), 'Esaurisci');
+  sw.click();
+  await until(function () { return (f.contentWindow.__alerts || []).length > 0; });
+  check('#2 «Esaurisci» con rete morta: bottone riabilitato', sw.disabled === false);
+  check('#2 e l\'errore viene detto',
+    /connessione|server/i.test((f.contentWindow.__alerts || []).join(' ')),
+    JSON.stringify(f.contentWindow.__alerts));
+
+  piano.rifiuta = { adminToggleOrders: true };
+  var swOrd = d.getElementById('sw-ordini');
+  var prima = swOrd.checked;
+  swOrd.checked = !prima;
+  swOrd.dispatchEvent(new Event('change', { bubbles: true }));
+  await until(function () { return swOrd.checked === prima; });
+  check('#2 interruttore prenotazioni: torna indietro se la chiamata fallisce',
+    swOrd.checked === prima);
+
+  piano.rifiuta = { adminAddOrder: true };
+  d.getElementById('btn-nuovo-ordine').click();
+  await wait(30);
+  d.getElementById('o-qta').value = '2';
+  d.getElementById('btn-add-riga').click();
+  await wait(20);
+  d.getElementById('btn-registra-ordine').click();
+  await until(function () { return d.getElementById('err-ordine').hidden === false; });
+  check('#1 invio fallito: errore mostrato e bottone riabilitato',
+    d.getElementById('btn-registra-ordine').disabled === false &&
+    d.getElementById('err-ordine').textContent.length > 10);
+  check('#1 il carrello della bozza non viene perso',
+    d.getElementById('o-righe').textContent.indexOf('Nessun articolo') < 0);
+
+  piano.rifiuta = {};
+  d.getElementById('btn-registra-ordine').click();
+  await until(function () { return d.getElementById('velo-ordine').hidden === true; });
+  var invii = (f.contentWindow.__calls || []).filter(function (c) { return c.action === 'adminAddOrder'; });
+  check('#1 due tentativi, due chiamate', invii.length === 2, 'chiamate=' + invii.length);
+  check('#1 stessa chiave di idempotenza fra i tentativi',
+    invii.length === 2 && !!invii[0].clientOrderId &&
+    invii[0].clientOrderId === invii[1].clientOrderId,
+    JSON.stringify(invii.map(function (c) { return c.clientOrderId; })));
+  f.remove();
+
+  sessionStorage.setItem('franchino.adminToken', 'tok-valido');
+  piano = { rifiuta: { adminOrders: true }, token: 'tok-valido' };
+  var g = await frame('_check-admin.html');
+  var dg = g.contentDocument;
+  await until(function () { return dg.getElementById('err-panel').hidden === false; });
+  check('#3 blip di rete alla ripresa: il token resta',
+    sessionStorage.getItem('franchino.adminToken') === 'tok-valido');
+  check('#3 blip di rete alla ripresa: pannello con avviso, non schermata PIN',
+    dg.getElementById('screen-admin').hidden === false &&
+    dg.getElementById('screen-login').hidden === true);
+  g.remove();
+
+  sessionStorage.setItem('franchino.adminToken', 'tok-vecchio');
+  piano = { rifiuta: {}, scaduta: true };
+  var h = await frame('_check-admin.html');
+  var dh = h.contentDocument;
+  await until(function () { return dh.getElementById('screen-login').hidden === false; });
+  check('#3 token scaduto: torna al PIN',
+    dh.getElementById('screen-login').hidden === false &&
+    dh.getElementById('screen-admin').hidden === true);
+  check('#3 token scaduto: sessionStorage pulito',
+    sessionStorage.getItem('franchino.adminToken') === null);
+  h.remove();
+
+  sessionStorage.clear();
+  piano = { rifiuta: { adminLogin: true } };
+  var k = await frame('_check-admin.html');
+  var dk = k.contentDocument;
+  dk.getElementById('in-pin').value = '0000';
+  dk.getElementById('form-pin').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await until(function () { return dk.getElementById('err-pin').hidden === false; });
+  check('#3 login con rete morta: messaggio sul login e bottone riabilitato',
+    dk.getElementById('err-pin').hidden === false &&
+    dk.getElementById('btn-entra').disabled === false &&
+    dk.getElementById('screen-admin').hidden === true,
+    dk.getElementById('err-pin').textContent);
+  check('#3 login fallito: nessun token salvato',
+    sessionStorage.getItem('franchino.adminToken') === null);
+  k.remove();
+}
+
+(async function () {
+  try {
+    await demoTests();
+    await clienteTests();
+    await reteTests();
+  } catch (e) {
+    out.push('FAIL harness — ' + (e && e.message ? e.message : e) +
+             ' @ ' + (e && e.stack ? String(e.stack).split('\n')[1] : '?'));
+  }
+  var ko = out.filter(function (r) { return r.indexOf('FAIL') === 0; }).length;
+  var tot = out.length;
+  out.push('', 'TOTALE: ' + tot + ' controlli, ' + ko + ' falliti');
+  document.getElementById('out').textContent = out.join('\n');
+  // L'esito torna anche come richiesta HTTP, che serve.py registra: --dump-dom
+  // fotografa la pagina quando scade il tempo virtuale, e il tempo virtuale non
+  // aspetta né l'attivazione di un service worker né il decoder dei barcode.
+  new Image().src = '/esito/' + encodeURIComponent(out.join('\n'));
+})();
+</script>
+</body>
+</html>

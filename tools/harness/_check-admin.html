@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>harness: admin con backend finto</title>
+<link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body>
+<div id="app">
+  <div id="barra-demo-admin" hidden>demo</div>
+
+  <section id="screen-login">
+    <form id="form-pin">
+      <input type="password" id="in-pin">
+      <div class="errore-testo" id="err-pin" hidden></div>
+      <button type="submit" id="btn-entra">Entra</button>
+    </form>
+  </section>
+
+  <section id="screen-admin" hidden>
+    <h1 id="titolo-admin">Ordini</h1>
+    <button id="btn-esci">Esci</button>
+    <nav>
+      <button data-tab="ordini" aria-selected="true">Ordini</button>
+      <button data-tab="spesa" aria-selected="false">Spesa</button>
+      <button data-tab="catalogo" aria-selected="false">Catalogo</button>
+    </nav>
+    <div class="err-panel" id="err-panel" hidden>
+      <span id="err-panel-testo"></span>
+      <button type="button" id="btn-riprova">Riprova</button>
+    </div>
+    <div class="tab-pane" id="pane-ordini">
+      <button id="giorno-prec">&lsaquo;</button>
+      <input type="date" id="in-data">
+      <button id="giorno-succ">&rsaquo;</button>
+      <button id="btn-oggi">Oggi</button>
+      <div id="riepilogo-giorno"></div>
+      <button id="btn-nuovo-ordine">+ Ordine al banco</button>
+      <label><input type="checkbox" id="sw-ordini"> Prenotazioni aperte</label>
+      <div id="ordini-attivi"></div>
+      <div id="ordini-archiviati"></div>
+    </div>
+    <div class="tab-pane" id="pane-spesa" hidden><div id="pivot"></div></div>
+    <div class="tab-pane" id="pane-catalogo" hidden>
+      <button id="btn-nuovo-pesce">+ Aggiungi pesce</button>
+      <div id="lista-catalogo"></div>
+    </div>
+  </section>
+
+  <div class="velo" id="velo-pesce" hidden>
+    <div class="foglio">
+      <h2 id="titolo-pesce">Pesce</h2>
+      <form id="form-pesce">
+        <input type="text" id="p-nome"><input type="text" id="p-id">
+        <select id="p-cat"></select>
+        <select id="p-unita">
+          <option value="kg">al kg</option>
+          <option value="pz">a pezzo</option>
+          <option value="conf">a confezione</option>
+        </select>
+        <input type="text" id="p-prezzo"><input type="text" id="p-passo"><input type="text" id="p-minimo">
+        <input type="text" id="p-prep"><input type="checkbox" id="p-disp" checked>
+        <div class="errore-testo" id="err-pesce" hidden></div>
+        <button type="button" id="btn-annulla-pesce">Annulla</button>
+        <button type="submit" id="btn-salva-pesce">Salva</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="velo" id="velo-codice" hidden>
+    <div class="foglio">
+      <h2 id="titolo-codice">Ordine registrato</h2>
+      <p class="aiuto" id="nota-codice">Scrivi questo codice sul pacco.</p>
+      <div id="codice-nuovo">&mdash;</div>
+      <button type="button" id="btn-chiudi-codice">Ho scritto il codice</button>
+    </div>
+  </div>
+
+  <div class="velo" id="velo-ordine" hidden>
+    <div class="foglio">
+      <form id="form-ordine-admin">
+        <input type="text" id="o-nome"><input type="tel" id="o-tel">
+        <input type="date" id="o-data">
+        <div id="o-righe"></div>
+        <select id="o-pesce"></select><input type="text" id="o-qta">
+        <button type="button" id="btn-add-riga">+ Aggiungi</button>
+        <input type="text" id="o-note">
+        <div class="errore-testo" id="err-ordine" hidden></div>
+        <button type="button" id="btn-annulla-ordine">Annulla</button>
+        <button type="submit" id="btn-registra-ordine">Registra</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/config.js"></script>
+<script>
+/* Harness only: a configured apiUrl takes admin.js out of demo mode and the
+   driver page answers fetch, which is the only way to exercise the error paths
+   (lost connection, hung request, expired token) with no server. */
+window.FRANCHINO_CONFIG.apiUrl = 'http://finto.invalid/api';
+window.__calls = [];
+window.__alerts = [];
+window.alert = function (m) { window.__alerts.push(String(m)); };
+window.fetch = function (url, opts) {
+  var body = {};
+  try { body = JSON.parse((opts && opts.body) || '{}'); } catch (e) { /* keep {} */ }
+  window.__calls.push(body);
+  var out;
+  try { out = parent.__mockHandler(body); } catch (e) { out = { __reject: true }; }
+  if (!out || out.__reject) return Promise.reject(new TypeError('Failed to fetch'));
+  // A request the driver keeps hanging: resolved later via parent.__rilascia().
+  if (out.__hang) {
+    return new Promise(function (res) {
+      parent.__rilascia = function (finale) {
+        res({ ok: true, json: function () { return Promise.resolve(finale || { ok: true }); } });
+      };
+    });
+  }
+  return Promise.resolve({ ok: true, json: function () { return Promise.resolve(out); } });
+};
+</script>
+<script src="assets/js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "franchino-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend Cloudflare Worker per Pescheria da Franchino: ordini, admin, notifiche Telegram. Storage su Google Sheets.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "check": "node --check src/index.js && node --check src/sheets.js && node --check src/lib.js && node --check src/auth.js",
+    "test": "node test/lib.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^3.90.0"
+  }
+}

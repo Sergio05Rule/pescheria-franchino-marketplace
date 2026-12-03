@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#013080">
+<title>Area titolare — da Franchino</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="assets/img/favicon.png">
+<!-- ?v= is a cache buster: bump it whenever these files change (see index.html). -->
+<link rel="stylesheet" href="assets/css/app.css?v=11">
+<link rel="stylesheet" href="assets/css/admin.css?v=11">
+</head>
+<body>
+
+<div id="app">
+
+  <div id="barra-demo-admin" hidden>⚠️ MODALITÀ DEMO — dati finti, niente è salvato sul server</div>
+
+  <!-- ============ LOGIN ============ -->
+  <section id="screen-login">
+    <header class="testata">
+      <h1>Area titolare</h1>
+      <a class="btn-home" href="index.html" aria-label="Vai al sito" title="Vai al sito"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2.4 1 11.7h3.2v9.9h15.6v-9.9H23L12 2.4Zm-1.9 19.2v-5.5h3.8v5.5h-3.8Z"/></svg></a>
+    </header>
+    <div class="contenuto">
+      <form id="form-pin" class="riquadro">
+        <label class="campo">
+          <span>PIN</span>
+          <input type="password" id="in-pin" inputmode="numeric" autocomplete="current-password"
+                 placeholder="••••••" enterkeyhint="go">
+          <div class="errore-testo" id="err-pin" hidden></div>
+        </label>
+        <button class="cta piena" type="submit" id="btn-entra">Entra</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ PANEL ============ -->
+  <section id="screen-admin" hidden>
+    <header class="testata">
+      <h1 id="titolo-admin">Ordini</h1>
+      <button class="btn-home" id="btn-esci" aria-label="Esci">⏏</button>
+      <a class="btn-home" href="index.html" aria-label="Vai al sito" title="Vai al sito"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2.4 1 11.7h3.2v9.9h15.6v-9.9H23L12 2.4Zm-1.9 19.2v-5.5h3.8v5.5h-3.8Z"/></svg></a>
+    </header>
+
+    <nav class="tab-admin" role="tablist">
+      <button role="tab" data-tab="ordini" aria-selected="true">📋 Ordini</button>
+      <button role="tab" data-tab="spesa" aria-selected="false">🧾 Spesa</button>
+      <button role="tab" data-tab="catalogo" aria-selected="false">🐟 Catalogo</button>
+    </nav>
+
+    <!-- Shown when a load fails: the panel must never stand there empty and
+         silent, and the owner needs a way to try again without logging out. -->
+    <div class="err-panel" id="err-panel" hidden>
+      <span id="err-panel-testo"></span>
+      <button type="button" class="cta mini" id="btn-riprova">Riprova</button>
+    </div>
+
+    <!-- ---- orders of one day ---- -->
+    <div class="contenuto tab-pane" id="pane-ordini">
+      <div class="riga-data">
+        <button class="btn-freccia" id="giorno-prec" aria-label="Giorno precedente">‹</button>
+        <input type="date" id="in-data">
+        <button class="btn-freccia" id="giorno-succ" aria-label="Giorno successivo">›</button>
+        <button class="btn-oggi" id="btn-oggi">Oggi</button>
+      </div>
+
+      <div class="riepilogo-giorno" id="riepilogo-giorno"></div>
+
+      <div class="azioni-giorno">
+        <button class="cta mini" id="btn-nuovo-ordine">+ Ordine al banco</button>
+        <label class="switch">
+          <input type="checkbox" id="sw-ordini"> <span>Prenotazioni aperte</span>
+        </label>
+      </div>
+
+      <h2 class="sezione">Attivi</h2>
+      <div id="ordini-attivi"></div>
+      <h2 class="sezione">Archiviati</h2>
+      <div id="ordini-archiviati"></div>
+    </div>
+
+    <!-- ---- shopping list: fish x quantity per day ---- -->
+    <div class="contenuto tab-pane" id="pane-spesa" hidden>
+      <p class="aiuto">Quanto comprare, per i prossimi giorni con prenotazioni.</p>
+      <div id="pivot"></div>
+    </div>
+
+    <!-- ---- catalogue CRUD ---- -->
+    <div class="contenuto tab-pane" id="pane-catalogo" hidden>
+      <button class="cta mini" id="btn-nuovo-pesce">+ Aggiungi pesce</button>
+      <div id="lista-catalogo"></div>
+    </div>
+  </section>
+
+  <!-- ============ MODAL: product ============ -->
+  <div class="velo" id="velo-pesce" hidden>
+    <div class="foglio">
+      <h2 id="titolo-pesce">Pesce</h2>
+      <form id="form-pesce">
+        <label class="campo"><span>Nome</span><input type="text" id="p-nome" maxlength="60" required></label>
+        <label class="campo"><span>Id (non si cambia dopo)</span><input type="text" id="p-id" maxlength="40" required></label>
+        <label class="campo"><span>Categoria</span><select id="p-cat"></select></label>
+        <div class="due">
+          <label class="campo"><span>Unità</span>
+            <select id="p-unita">
+              <option value="kg">al kg</option>
+              <option value="pz">a pezzo</option>
+              <option value="conf">a confezione</option>
+            </select>
+          </label>
+          <label class="campo"><span>Prezzo € (vuoto = del giorno)</span>
+            <input type="text" id="p-prezzo" inputmode="decimal" placeholder="12,50"></label>
+        </div>
+        <div class="due">
+          <label class="campo"><span>Passo</span><input type="text" id="p-passo" inputmode="decimal" placeholder="0,5"></label>
+          <label class="campo"><span>Minimo</span><input type="text" id="p-minimo" inputmode="decimal" placeholder="0,5"></label>
+        </div>
+        <label class="campo"><span>Preparazioni (separate da virgola)</span>
+          <input type="text" id="p-prep" placeholder="intero, eviscerato, sfilettato"></label>
+        <label class="switch"><input type="checkbox" id="p-disp" checked> <span>Disponibile</span></label>
+        <div class="errore-testo" id="err-pesce" hidden></div>
+        <div class="bottoni">
+          <button type="button" class="cta vuota" id="btn-annulla-pesce">Annulla</button>
+          <button type="submit" class="cta piena" id="btn-salva-pesce">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: code of the order just registered ============ -->
+  <div class="velo" id="velo-codice" hidden>
+    <div class="foglio foglio-codice">
+      <h2 id="titolo-codice">Ordine registrato</h2>
+      <p class="aiuto" id="nota-codice">Scrivi questo codice sul pacco.</p>
+      <div class="codice-grande" id="codice-nuovo">—</div>
+      <button type="button" class="cta piena" id="btn-chiudi-codice">Ho scritto il codice</button>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: counter order ============ -->
+  <div class="velo" id="velo-ordine" hidden>
+    <div class="foglio">
+      <h2>Ordine al banco</h2>
+      <form id="form-ordine-admin">
+        <div class="due">
+          <label class="campo"><span>Nome</span><input type="text" id="o-nome" maxlength="60" placeholder="(banco)"></label>
+          <label class="campo"><span>Telefono</span><input type="tel" id="o-tel" maxlength="24"></label>
+        </div>
+        <label class="campo"><span>Ritiro</span><input type="date" id="o-data"></label>
+        <h3 class="sezione">Articoli</h3>
+        <div id="o-righe"></div>
+        <div class="due">
+          <label class="campo"><span>Pesce</span><select id="o-pesce"></select></label>
+          <label class="campo"><span>Quantità</span><input type="text" id="o-qta" inputmode="decimal" placeholder="1"></label>
+        </div>
+        <button type="button" class="cta mini" id="btn-add-riga">+ Aggiungi al carrello</button>
+        <label class="campo"><span>Note</span><input type="text" id="o-note" maxlength="200"></label>
+        <div class="errore-testo" id="err-ordine" hidden></div>
+        <div class="bottoni">
+          <button type="button" class="cta vuota" id="btn-annulla-ordine">Annulla</button>
+          <button type="submit" class="cta piena" id="btn-registra-ordine">Registra</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<script src="assets/js/config.js?v=11"></script>
+<script src="assets/js/admin.js?v=11"></script>
+</body>
+</html>

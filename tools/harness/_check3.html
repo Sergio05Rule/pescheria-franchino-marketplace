@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="it">
+<head><meta charset="utf-8"><title>driver 3: rilievi del revisore</title><style>iframe{display:none}</style></head>
+<body>
+<pre id="out">in corso…</pre>
+<div id="box"></div>
+<script>
+var out = [];
+function check(n, c, d) { out.push((c ? 'OK   ' : 'FAIL ') + n + (c || !d ? '' : ' — ' + d)); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function until(f, ms) {
+  var lim = ms || 3000;
+  return new Promise(function (res) {
+    var t = 0, tick = function () {
+      var v = false; try { v = f(); } catch (e) { v = false; }
+      if (v) return res(true);
+      t += 25; if (t >= lim) return res(false); setTimeout(tick, 25);
+    }; tick();
+  });
+}
+function frame(src) {
+  return new Promise(function (res) {
+    var f = document.createElement('iframe');
+    f.width = 420; f.height = 800; f.onload = function () { res(f); }; f.src = src;
+    document.getElementById('box').appendChild(f);
+  });
+}
+function riga(doc, nome) {
+  return Array.prototype.filter.call(doc.querySelectorAll('#lista-catalogo .pesce-riga'),
+    function (r) { return r.textContent.indexOf(nome) >= 0; })[0] || null;
+}
+function bottone(r, t) {
+  return Array.prototype.filter.call(r.querySelectorAll('button'),
+    function (b) { return b.textContent.trim() === t; })[0] || null;
+}
+var KEY = 'franchino.demoAdmin.v1';
+function store() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+
+/* ---------------- backend finto: piano controllato dal driver ---------------- */
+
+var piano = { rifiuta: {}, token: 'tok', hang: {}, extra: {} };
+
+window.__mockHandler = function (b) {
+  if (piano.rifiuta[b.action]) return { __reject: true };
+  if (piano.hang[b.action]) return { __hang: true };
+  switch (b.action) {
+    case 'adminLogin': return { ok: true, token: piano.token };
+    case 'adminOrders': return { ok: true, date: b.date, ordiniAperti: true, orders: [] };
+    case 'adminPivot': return { ok: true, days: [] };
+    case 'adminCatalog': return { ok: true, products: [
+      { riga: 2, id: 'orata', nome: 'Orata', categoria: 'pesce', unita: 'kg', passo: '0.5',
+        minimo: '0.5', prezzo: '12.5', disponibile: 'SI', preparazioni: '', immagine: '' }] };
+    case 'adminAddOrder':
+      return piano.extra.addOrder || { ok: true, codice: 'ABCDE' };
+    case 'adminSetAvailability': return { ok: true, disponibile: b.disponibile };
+    case 'adminUpsertProduct': return { ok: true, updated: true };
+    case 'adminDeleteProduct': return { ok: true };
+    case 'adminToggleOrders': return { ok: true, ordiniAperti: !!b.aperti };
+    default: return { ok: true };
+  }
+};
+
+function chiamate(f, azione) {
+  return (f.contentWindow.__calls || []).filter(function (c) { return c.action === azione; });
+}
+
+async function entra(f) {
+  var d = f.contentDocument;
+  d.getElementById('in-pin').value = '1234';
+  d.getElementById('form-pin').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await until(function () { return d.querySelectorAll('#lista-catalogo .pesce-riga').length > 0; });
+}
+
+/* ---- rilievi #1/#3: scrittura riuscita + ricaricamento fallito ---- */
+
+async function scritturaERicarica() {
+  sessionStorage.clear();
+  piano = { rifiuta: {}, token: 'tok', hang: {}, extra: {} };
+  var f = await frame('_check-admin.html');
+  var d = f.contentDocument, w = f.contentWindow;
+  await entra(f);
+
+  var sw = bottone(riga(d, 'Orata'), 'Esaurisci');
+  piano.rifiuta = { adminCatalog: true };          // la scrittura passa, il reload no
+  var alertPrima = (w.__alerts || []).length;
+  sw.click();
+  await until(function () { return d.getElementById('err-panel').hidden === false; });
+  check('#1/#3 reload fallito dopo scrittura riuscita: banner «Riprova», non alert',
+    d.getElementById('err-panel').hidden === false && (w.__alerts || []).length === alertPrima,
+    'alert=' + JSON.stringify(w.__alerts));
+  check('#1/#3 il bottone resta usabile sulla riga stantia', sw.disabled === false);
+
+  // La scrittura è partita come un solo campo, non come tutta la riga.
+  var set = chiamate(f, 'adminSetAvailability');
+  check('#6 «Esaurisci» manda un campo, non il prodotto intero',
+    set.length === 1 && set[0].id === 'orata' && set[0].disponibile === 'NO' && !set[0].product,
+    JSON.stringify(set));
+  check('#6 nessun adminUpsertProduct per esaurire', chiamate(f, 'adminUpsertProduct').length === 0);
+
+  piano.rifiuta = {};
+  d.getElementById('btn-riprova').click();
+  await until(function () { return d.getElementById('err-panel').hidden === true; });
+  check('#1/#3 «Riprova» rimette in pari', d.getElementById('err-panel').hidden === true);
+  f.remove();
+}
+
+/* ---- rilievo #2: la chiave segue la bozza, non il bottone ---- */
+
+async function chiaveBozza() {
+  sessionStorage.clear();
+  piano = { rifiuta: {}, token: 'tok', hang: {}, extra: {} };
+  var f = await frame('_check-admin.html');
+  var d = f.contentDocument;
+  await entra(f);
+
+  d.getElementById('btn-nuovo-ordine').click();
+  await wait(30);
+  d.getElementById('o-qta').value = '1';
+  d.getElementById('btn-add-riga').click();
+  await wait(20);
+
+  piano.rifiuta = { adminAddOrder: true };
+  d.getElementById('btn-registra-ordine').click();
+  await until(function () { return d.getElementById('err-ordine').hidden === false; });
+
+  // Ritentativo identico: stessa chiave (è il caso per cui l'idempotenza esiste).
+  d.getElementById('btn-registra-ordine').click();
+  await until(function () { return chiamate(f, 'adminAddOrder').length === 2; });
+  var c = chiamate(f, 'adminAddOrder');
+  check('#2 ritentativo identico: stessa chiave',
+    c[0].clientOrderId && c[0].clientOrderId === c[1].clientOrderId,
+    JSON.stringify([c[0].clientOrderId, c[1].clientOrderId]));
+
+  // Bozza modificata: ordine diverso, chiave nuova.
+  d.getElementById('o-qta').value = '0,5';
+  d.getElementById('btn-add-riga').click();
+  await wait(20);
+  piano.rifiuta = {};
+  d.getElementById('btn-registra-ordine').click();
+  await until(function () { return d.getElementById('velo-ordine').hidden === true; });
+  c = chiamate(f, 'adminAddOrder');
+  check('#2 bozza modificata: chiave NUOVA (niente replay della prima scrittura)',
+    c.length === 3 && c[2].clientOrderId !== c[1].clientOrderId,
+    JSON.stringify(c.map(function (x) { return x.clientOrderId; })));
+  check('#2 i due articoli partono insieme',
+    c[2].articoli.length === 2, JSON.stringify(c[2].articoli));
+
+  // Risposta `ripetuto`: la modale non deve dire «Ordine registrato».
+  d.getElementById('btn-chiudi-codice').click();
+  piano.extra.addOrder = { ok: true, codice: 'PRIMO', ripetuto: true };
+  d.getElementById('btn-nuovo-ordine').click();
+  await wait(30);
+  d.getElementById('o-qta').value = '2';
+  d.getElementById('btn-add-riga').click();
+  await wait(20);
+  d.getElementById('btn-registra-ordine').click();
+  await until(function () { return d.getElementById('velo-codice').hidden === false; });
+  check('#2 risposta ripetuto: la modale dice che era già registrato',
+    /già registrato/i.test(d.getElementById('titolo-codice').textContent) &&
+    /non è stato aggiunto/i.test(d.getElementById('nota-codice').textContent),
+    d.getElementById('titolo-codice').textContent + ' | ' + d.getElementById('nota-codice').textContent);
+  check('#2 e mostra il codice della prima scrittura',
+    d.getElementById('codice-nuovo').textContent === 'PRIMO');
+  f.remove();
+}
+
+/* ---- rilievi #4/#8: la scheda non si chiude mentre l'invio è in volo ---- */
+
+async function schedaBloccata() {
+  sessionStorage.clear();
+  piano = { rifiuta: {}, token: 'tok', hang: {}, extra: {} };
+  var f = await frame('_check-admin.html');
+  var d = f.contentDocument;
+  await entra(f);
+
+  piano.hang = { adminAddOrder: true };
+  d.getElementById('btn-nuovo-ordine').click();
+  await wait(30);
+  d.getElementById('o-qta').value = '1';
+  d.getElementById('btn-add-riga').click();
+  await wait(20);
+  var btn = d.getElementById('btn-registra-ordine');
+  btn.click();
+  await until(function () { return btn.disabled === true; });
+  check('#4 invio in volo: il bottone lo dice', /Invio/.test(btn.textContent), btn.textContent);
+
+  d.getElementById('btn-annulla-ordine').click();
+  check('#8 «Annulla» non chiude la scheda durante l\'invio',
+    d.getElementById('velo-ordine').hidden === false);
+  var velo = d.getElementById('velo-ordine');
+  velo.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  check('#8 il tocco sullo sfondo non chiude la scheda durante l\'invio',
+    velo.hidden === false);
+
+  var chiavePrima = chiamate(f, 'adminAddOrder')[0].clientOrderId;
+  window.__rilascia({ ok: true, codice: 'ZZZZZ' });
+  await until(function () { return velo.hidden === true; });
+  check('#4 arrivata la risposta, la scheda si chiude e il bottone torna «Registra»',
+    velo.hidden === true && btn.disabled === false && btn.textContent.trim() === 'Registra',
+    btn.textContent);
+  check('#8 la chiave dell\'invio in volo non è stata buttata',
+    !!chiavePrima && chiamate(f, 'adminAddOrder').length === 1);
+
+  // Riapertura: il bottone non resta grigio.
+  d.getElementById('btn-chiudi-codice').click();
+  piano.hang = {};
+  d.getElementById('btn-nuovo-ordine').click();
+  await wait(30);
+  check('#4 riaprendo la scheda il bottone è di nuovo usabile',
+    d.getElementById('btn-registra-ordine').disabled === false);
+  f.remove();
+}
+
+/* ---- rilievo #5: due righe che normalizzano allo stesso id ---- */
+
+async function idAmbigui() {
+  localStorage.setItem(KEY, JSON.stringify({
+    orders: [], ordiniAperti: true, seeded: true,
+    catalog: [
+      { id: 'orata', nome: 'Orata', categoria: 'pesce', unita: 'kg', passo: '0.5',
+        minimo: '0.5', prezzo: '12.5', disponibile: 'SI', preparazioni: 'intero', immagine: 'x.svg' },
+      { id: 'Orata ', nome: 'Orata', categoria: 'pesce', unita: 'kg', passo: '0.5',
+        minimo: '0.5', prezzo: '', disponibile: 'SI', preparazioni: '', immagine: '' }
+    ]
+  }));
+  var f = await frame('admin.html');
+  var d = f.contentDocument, w = f.contentWindow;
+  w.alert = function (m) { (w.__alerts = w.__alerts || []).push(String(m)); };
+  w.confirm = function () { return true; };
+  await until(function () { return d.querySelectorAll('#lista-catalogo .pesce-riga').length >= 2; });
+  check('#5 entrambe le righe sono elencate',
+    d.querySelectorAll('#lista-catalogo .pesce-riga').length === 2);
+
+  var righe = d.querySelectorAll('#lista-catalogo .pesce-riga');
+  bottone(righe[1], 'Esaurisci').click();
+  await until(function () { return (w.__alerts || []).length > 0; });
+  check('#5 «Esaurisci» su un id ambiguo: rifiutato, non indovinato',
+    /duplicato nel foglio/.test((w.__alerts || []).join(' ')), JSON.stringify(w.__alerts));
+  check('#5 il foglio non è stato toccato',
+    store().catalog[0].prezzo === '12.5' && store().catalog.length === 2,
+    JSON.stringify(store().catalog));
+
+  bottone(righe[1], '✕').click();
+  await until(function () { return (w.__alerts || []).length > 1; });
+  check('#5 «✕» su un id ambiguo: rifiutato, nessuna riga cancellata',
+    store().catalog.length === 2 &&
+    /duplicato nel foglio/.test((w.__alerts || [])[1] || ''),
+    JSON.stringify(w.__alerts));
+  f.remove();
+}
+
+/* ---- rilievo #7: il messaggio del server arriva al cliente ---- */
+
+async function messaggioServer() {
+  localStorage.setItem('franchino.cart.v1', JSON.stringify([{ pid: 'alici', qty: 1, prep: '' }]));
+  localStorage.removeItem('franchino.lastOrderAt.v1');
+  localStorage.removeItem('franchino.chiaveOrdine.v1');
+  var f = await frame('index.html#checkout');
+  var d = f.contentDocument, w = f.contentWindow;
+  await until(function () { return d.getElementById('caricamento').hidden; }, 4000);
+  await until(function () { return d.getElementById('in-ritiro').options.length > 0; }, 2000);
+
+  // Da qui il sito crede di avere un backend: CFG.apiUrl è letto all'invio.
+  var risposta = { ok: false, error: 'In questo momento le prenotazioni sono chiuse.' };
+  var rigetta = false;
+  w.FRANCHINO_CONFIG.apiUrl = 'http://finto.invalid/api';
+  w.fetch = function () {
+    if (rigetta) return Promise.reject(new TypeError('Failed to fetch'));
+    return Promise.resolve({ ok: true, json: function () { return Promise.resolve(risposta); } });
+  };
+  d.getElementById('in-nome').value = 'Mario Rossi';
+  d.getElementById('in-tel').value = '333 1234567';
+  d.getElementById('btn-barra').click();
+  await until(function () { return d.getElementById('err-invio').hidden === false; });
+  check('#7 rifiuto del server: il cliente legge il motivo vero',
+    d.getElementById('err-invio').textContent === risposta.error,
+    '"' + d.getElementById('err-invio').textContent + '"');
+  check('#7 e NON «controlla la connessione»',
+    !/connessione/i.test(d.getElementById('err-invio').textContent));
+
+  rigetta = true;
+  d.getElementById('err-invio').hidden = true;
+  d.getElementById('btn-barra').click();
+  await until(function () { return d.getElementById('err-invio').hidden === false; });
+  check('#7 caduta di rete: resta il messaggio sulla connessione',
+    /connessione/i.test(d.getElementById('err-invio').textContent),
+    '"' + d.getElementById('err-invio').textContent + '"');
+  f.remove();
+  localStorage.removeItem('franchino.cart.v1');
+}
+
+(async function () {
+  try {
+    await scritturaERicarica();
+    await chiaveBozza();
+    await schedaBloccata();
+    await idAmbigui();
+    await messaggioServer();
+  } catch (e) {
+    out.push('FAIL harness — ' + (e && e.message ? e.message : e) +
+             ' @ ' + (e && e.stack ? String(e.stack).split('\n')[1] : '?'));
+  }
+  var ko = out.filter(function (r) { return r.indexOf('FAIL') === 0; }).length;
+  var tot = out.length;
+  out.push('', 'TOTALE: ' + tot + ' controlli, ' + ko + ' falliti');
+  document.getElementById('out').textContent = out.join('\n');
+  // L'esito torna anche come richiesta HTTP, che serve.py registra: --dump-dom
+  // fotografa la pagina quando scade il tempo virtuale, e il tempo virtuale non
+  // aspetta né l'attivazione di un service worker né il decoder dei barcode.
+  new Image().src = '/esito/' + encodeURIComponent(out.join('\n'));
+})();
+</script>
+</body>
+</html>

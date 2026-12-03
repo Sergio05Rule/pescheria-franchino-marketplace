@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "priceDemo": true,
+  "_comment": "Seed catalogue derived from the owner's sales list (34 unique SKUs after dedupe). Prices are PLACEHOLDERS: priceDemo=true makes the site show a red warning bar. Units: kg (step in kg) | pz (per piece) | conf (per pack). prep[] lists the preparation options allowed for that product; a selector is shown only when there are 2 or more.",
+  "prepOptions": {
+    "intero": "Intero",
+    "eviscerato": "Pulito ed eviscerato",
+    "sfilettato": "Sfilettato",
+    "pulito": "Pulito",
+    "tranci": "A tranci"
+  },
+  "categories": [
+    { "id": "pesce", "name": "Pesce", "icon": "🐟" },
+    { "id": "cefalopodi", "name": "Seppie e calamari", "icon": "🦑" },
+    { "id": "crostacei", "name": "Crostacei", "icon": "🦐" },
+    { "id": "frutti", "name": "Frutti di mare", "icon": "🐚" },
+    { "id": "filetti", "name": "Filetti e conservati", "icon": "🍣" }
+  ],
+  "products": [
+    { "id": "alici", "name": "Alici", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 10.0, "available": true, "prep": ["intero", "pulito", "sfilettato"], "img": "alici.svg" },
+    { "id": "sgombro", "name": "Sgombro", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 10.0, "available": true, "prep": ["intero", "eviscerato", "sfilettato"], "img": "sgombro.svg" },
+    { "id": "suri", "name": "Suri", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 4.0, "available": true, "prep": ["intero", "eviscerato"], "img": "suri.svg" },
+    { "id": "paranza", "name": "Paranza", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 10.0, "available": true, "prep": [], "img": "paranza.svg" },
+    { "id": "triglie", "name": "Triglie", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 10.0, "available": true, "prep": ["intero", "eviscerato", "sfilettato"], "img": "triglie.svg" },
+    { "id": "merluzzo", "name": "Merluzzo", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 18.0, "available": true, "prep": ["intero", "eviscerato", "sfilettato"], "img": "merluzzo.svg" },
+    { "id": "merluzzo-seconda", "name": "Merluzzo seconda", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 16.0, "available": true, "prep": ["intero", "eviscerato"], "img": "merluzzo-seconda.svg" },
+    { "id": "sogliole", "name": "Sogliole", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 15.0, "available": true, "prep": ["intero", "pulito", "sfilettato"], "img": "sogliole.svg" },
+    { "id": "palombo", "name": "Palombo", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 15.0, "available": true, "prep": ["tranci", "intero"], "img": "palombo.svg" },
+    { "id": "razza-pulita", "name": "Razza pulita", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 15.0, "available": true, "prep": [], "img": "razza-pulita.svg" },
+    { "id": "pescatrice", "name": "Pescatrice 100/250", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 20.0, "available": true, "prep": ["intero", "sfilettato", "tranci"], "img": "pescatrice.svg" },
+    { "id": "persico", "name": "Persico", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 18.0, "available": true, "prep": ["sfilettato", "intero"], "img": "persico.svg" },
+    { "id": "orata", "name": "Orata", "cat": "pesce", "unit": "pz", "step": 1, "min": 1, "price": 4.5, "available": true, "prep": ["intero", "eviscerato", "sfilettato"], "img": "orata.svg" },
+    { "id": "spigola", "name": "Spigola", "cat": "pesce", "unit": "pz", "step": 1, "min": 1, "price": 5.0, "available": true, "prep": ["intero", "eviscerato", "sfilettato"], "img": "spigola.svg" },
+    { "id": "tonno", "name": "Tonno", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 20.0, "available": true, "prep": ["tranci"], "img": "tonno.svg" },
+    { "id": "pesce-spada", "name": "Pesce spada", "cat": "pesce", "unit": "kg", "step": 0.5, "min": 0.5, "price": 25.0, "available": true, "prep": ["tranci"], "img": "pesce-spada.svg" },
+
+    { "id": "polpo", "name": "Polpo", "cat": "cefalopodi", "unit": "pz", "step": 1, "min": 1, "price": 12.0, "available": true, "prep": [], "img": "polpo.svg" },
+    { "id": "polpo-t8", "name": "Polpo T8", "cat": "cefalopodi", "unit": "pz", "step": 1, "min": 1, "price": 14.0, "available": true, "prep": [], "img": "polpo-t8.svg" },
+    { "id": "seppie", "name": "Seppie", "cat": "cefalopodi", "unit": "kg", "step": 0.5, "min": 0.5, "price": 15.0, "available": true, "prep": ["intero", "pulito"], "img": "seppie.svg" },
+    { "id": "seppie-pulite", "name": "Seppie pulite 10/20", "cat": "cefalopodi", "unit": "kg", "step": 0.5, "min": 0.5, "price": 18.0, "available": true, "prep": [], "img": "seppie-pulite.svg" },
+    { "id": "calamari", "name": "Calamari", "cat": "cefalopodi", "unit": "kg", "step": 0.5, "min": 0.5, "price": 14.0, "available": true, "prep": ["intero", "pulito"], "img": "calamari.svg" },
+
+    { "id": "gamberi", "name": "Gamberi", "cat": "crostacei", "unit": "kg", "step": 0.5, "min": 0.5, "price": 11.0, "available": true, "prep": [], "img": "gamberi.svg" },
+    { "id": "scampi", "name": "Scampi", "cat": "crostacei", "unit": "kg", "step": 0.5, "min": 0.5, "price": 15.0, "available": true, "prep": [], "img": "scampi.svg" },
+    { "id": "cicale", "name": "Cicale", "cat": "crostacei", "unit": "kg", "step": 0.5, "min": 0.5, "price": 8.0, "available": true, "prep": [], "img": "cicale.svg" },
+
+    { "id": "cozze-spagna", "name": "Cozze Spagna", "cat": "frutti", "unit": "conf", "step": 1, "min": 1, "price": 4.5, "available": true, "prep": [], "img": "cozze-spagna.svg" },
+    { "id": "cozze-datterina", "name": "Cozze datterina", "cat": "frutti", "unit": "conf", "step": 1, "min": 1, "price": 6.0, "available": true, "prep": [], "img": "cozze-datterina.svg" },
+    { "id": "lupini", "name": "Lupini", "cat": "frutti", "unit": "conf", "step": 1, "min": 1, "price": 7.0, "available": true, "prep": [], "img": "lupini.svg" },
+    { "id": "lupini-mega", "name": "Lupini mega", "cat": "frutti", "unit": "conf", "step": 1, "min": 1, "price": 9.0, "available": true, "prep": [], "img": "lupini-mega.svg" },
+    { "id": "vongole-veraci", "name": "Vongole veraci", "cat": "frutti", "unit": "conf", "step": 1, "min": 1, "price": 14.0, "available": true, "prep": [], "img": "vongole-veraci.svg" },
+    { "id": "ostriche", "name": "Ostriche", "cat": "frutti", "unit": "conf", "step": 1, "min": 1, "price": 12.0, "available": true, "prep": [], "img": "ostriche.svg" },
+
+    { "id": "salmone", "name": "Salmone", "cat": "filetti", "unit": "kg", "step": 0.5, "min": 0.5, "price": 15.0, "available": true, "prep": ["tranci", "sfilettato"], "img": "salmone.svg" },
+    { "id": "pangasio", "name": "Pangasio", "cat": "filetti", "unit": "kg", "step": 0.5, "min": 0.5, "price": 12.0, "available": true, "prep": [], "img": "pangasio.svg" },
+    { "id": "baccala", "name": "Baccalà", "cat": "filetti", "unit": "kg", "step": 0.5, "min": 0.5, "price": 16.0, "available": true, "prep": ["tranci", "intero"], "img": "baccala.svg" },
+    { "id": "ricomposto", "name": "Ricomposto", "cat": "filetti", "unit": "kg", "step": 0.5, "min": 0.5, "price": 15.0, "available": true, "prep": [], "img": "ricomposto.svg" }
+  ]
+}
