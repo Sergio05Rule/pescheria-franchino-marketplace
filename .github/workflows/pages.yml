@@ -61,7 +61,13 @@ jobs:
             exit 1
           fi
 
+      # enablement: true accende Pages da sé, con la sorgente "GitHub Actions".
+      # Senza, la prima esecuzione su una repo nuova fallisce qui e tocca andare
+      # in Settings → Pages: un passaggio manuale che nessuno ricorda e che
+      # rende il primo deploy un mistero.
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: sito
