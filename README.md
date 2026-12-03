@@ -3,11 +3,18 @@
 Sito di prenotazione senza registrazione e senza pagamento: il cliente ordina,
 ritira il prossimo giorno di apertura, paga al banco.
 
-**Stato: Slice 1 completata** — il sito funziona per intero in modalità demo
-(catalogo da file locale, ordini non inviati). Backend, admin e immagini sono
-le slice successive.
+**Online in modalità demo**: <https://sergio05rule.github.io/pescheria-franchino-marketplace/>
 
-## Provarlo adesso
+Il catalogo arriva dal foglio Google vero, gli **ordini non vanno da nessuna
+parte** e il sito lo dichiara a schermo. Perché: il Worker è scritto e testato
+ma non deployato, e senza `TURNSTILE_SECRET` rifiuta ogni ordine per
+costruzione. I passi che mancano sono in `backend/DEPLOY.md`.
+
+Il pannello titolare **non è pubblicato**: in demo si aprirebbe senza PIN a
+chiunque conosca l'indirizzo. Lo si pubblica con la variabile
+`PUBBLICA_ADMIN = si`, dopo che il Worker ha `ADMIN_PIN`.
+
+## Provarlo in locale
 
 ```bash
 cd ~/Desktop/pescheria-franchino
@@ -162,7 +169,7 @@ La migrazione è comunque predisposta: `apiUrl` vive solo in
 | 2 | Backend ordini + Telegram + Turnstile | ✅ scritta, **da deployare** |
 | 3 | Catalogo dal foglio + pannello admin | ✅ fatta |
 | 4 | Immagini prodotto | ⚠️ 34 illustrazioni SVG; foto vere da decidere |
-| 5 | QR code col logo, PWA offline | ⬜ |
+| 5 | QR code col logo, PWA offline | ✅ fatta |
 | **6** | **Ordini su database (D1)** | ⬜ **dopo aver dimostrato che il sito porta ordini** |
 
 ### Slice 6 — perché D1, e perché non adesso
@@ -178,5 +185,13 @@ costruire una UI per **ogni** campo modificabile. Prima bisogna dimostrare che
 il sito porta ordini; poi si spende il tempo su D1.
 
 Quando farlo lo dicono le soglie nella tabella sopra — non l'intuito.
+
+### Come si verifica
+
+```bash
+cd backend/worker && npm test     # 113 test: validazione, parità demo/produzione
+./tools/check-browser.sh          # 81 controlli in Chrome headless
+./tools/check-qr.sh               # decodifica il QR col lettore di Chrome
+```
 
 L'elenco completo di quello che manca è in fondo a `docs/DECISIONI.md`.
