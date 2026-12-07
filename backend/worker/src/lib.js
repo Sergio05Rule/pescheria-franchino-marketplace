@@ -156,6 +156,25 @@ export function normalizeId(v) {
   return String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
 }
 
+// The price the owner types in the catalogue list, which is the one thing he
+// changes every single morning. Stricter than cleanProduct's price handling on
+// purpose: cleanProduct also runs over rows the sheet already holds, where free
+// text like "12,50 €" is passed through untouched, while this one is always a
+// value somebody just typed into a field he is looking at — so garbage gets a
+// sentence back instead of being silently stored or silently dropped.
+// Mirrored by validaPrezzo() in web/assets/js/admin.js.
+export function cleanPrice(raw) {
+  const testo = String(raw ?? '').trim().slice(0, 20);
+  const n = toNumber(testo);
+  if (testo && n === null) {
+    return { error: 'il prezzo deve essere un numero, per esempio 12,50, oppure vuoto per «prezzo del giorno»' };
+  }
+  if (n !== null && n < 0) return { error: 'il prezzo non può essere negativo' };
+  if (n !== null && n > MAX_PREZZO) return { error: 'prezzo troppo alto' };
+  // Empty stays empty: it is how the sheet says "prezzo del giorno".
+  return { valore: n === null ? '' : String(n) };
+}
+
 // Which sheet row a product id refers to — or a refusal, because two rows can
 // normalise to the SAME id ("orata" and "Orata ", both typed by hand on
 // different mornings) and picking the first one silently is how the owner sells

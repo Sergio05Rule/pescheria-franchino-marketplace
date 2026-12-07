@@ -192,6 +192,21 @@
     return { lista: raw };
   }
 
+  /* Mirrors cleanPrice() in backend/worker/src/lib.js. Stricter than
+   * validaProdotto on the price, and for the same reason: this value was just
+   * typed into a field the owner is looking at, so a refusal he can read beats
+   * a number nobody meant. */
+  function validaPrezzo(raw) {
+    var testo = String(raw == null ? '' : raw).trim().slice(0, 20);
+    var n = numeroStretto(testo);
+    if (testo && n === null) {
+      return { error: 'Il prezzo deve essere un numero, per esempio 12,50, oppure vuoto per «prezzo del giorno».' };
+    }
+    if (n !== null && n < 0) return { error: 'Il prezzo non può essere negativo.' };
+    if (n !== null && n > MAX_PREZZO) return { error: 'Prezzo troppo alto.' };
+    return { valore: n === null ? '' : String(n) };
+  }
+
   /* Mirrors cleanProduct() in backend/worker/src/lib.js: same rejections, same
    * coercions, same defaults. Read the comment there for why a bad price is
    * refused but a fractional step on a box is rounded up. */
@@ -485,6 +500,19 @@
         db.catalog.push(p);
         demoSave(db);
         return { ok: true, created: true };
+      }
+
+      case 'adminSetPrice': {
+        var idPr = normId(b.id);
+        if (!idPr) return { ok: false, error: 'id mancante' };
+        var vpr = validaPrezzo(b.prezzo);
+        if (vpr.error) return { ok: false, error: vpr.error };
+        var tpr = trovaDemo(db, idPr);
+        if (tpr.error) return { ok: false, error: tpr.error };
+        if (tpr.i < 0) return { ok: false, error: 'prodotto non trovato' };
+        db.catalog[tpr.i].prezzo = vpr.valore;
+        demoSave(db);
+        return { ok: true, prezzo: vpr.valore };
       }
 
       case 'adminSetAvailability': {
@@ -890,6 +918,98 @@
     }
   }
 
+  /* Changing prices is THE daily job: the owner retypes a handful every morning
+   * before opening. Through the product sheet that is four taps per fish — tab,
+   * «Modifica», type, «Salva» — times thirty-four fish, on a phone, at seven in
+   * the morning. So the price is editable right in the list, one field per row,
+   * and only that field travels (adminSetPrice writes column G alone).
+   *
+   * The list is NOT redrawn after a save: the owner is working his way down it
+   * and a redraw would throw away his scroll position and the focus he is about
+   * to type into. The in-memory copy is updated instead, which is also what
+   * keeps the optimistic-concurrency check of the full form correct. */
+  function disegnaPrezzoRapido(p) {
+    var riga = document.createElement('div');
+    riga.className = 'prezzo-rapido';
+
+    var campo = document.createElement('input');
+    campo.type = 'text';
+    campo.inputMode = 'decimal';
+    campo.className = 'prezzo-campo';
+    campo.placeholder = 'del giorno';
+    campo.setAttribute('aria-label', 'Prezzo di ' + p.nome);
+    // Shown as the sheet holds it when it is not a clean number, so the field
+    // says what the sheet says instead of a reformatted guess.
+    campo.value = numeroStretto(p.prezzo) != null ? numIt(numeroStretto(p.prezzo))
+                : String(p.prezzo == null ? '' : p.prezzo);
+    var partenza = campo.value;
+    riga.appendChild(campo);
+
+    var unita = document.createElement('span');
+    unita.className = 'prezzo-unita';
+    unita.textContent = '€/' + etichettaUnita(p.unita);
+    riga.appendChild(unita);
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cta mini prezzo-salva';
+    btn.textContent = 'Salva';
+    btn.disabled = true;
+    btn.setAttribute('aria-label', 'Salva il prezzo di ' + p.nome);
+    riga.appendChild(btn);
+
+    var esito = document.createElement('span');
+    esito.className = 'prezzo-esito';
+    esito.setAttribute('role', 'status');      // read out by a screen reader
+    riga.appendChild(esito);
+
+    var cambiato = function () {
+      btn.disabled = campo.value.trim() === partenza.trim();
+      esito.textContent = '';
+    };
+    campo.oninput = cambiato;
+
+    var salva = function () {
+      var v = validaPrezzo(campo.value);
+      if (v.error) {
+        esito.textContent = '';
+        return mostraErrore({ error: v.error });
+      }
+      btn.disabled = true;
+      campo.disabled = true;
+      esito.textContent = '…';
+      api('adminSetPrice', { id: p.id, prezzo: v.valore })
+        .then(function (res) {
+          if (!res || !res.ok) throw rispostaErrore(res);
+          campo.disabled = false;
+          // The sheet now holds this: keep the in-memory product in step, or the
+          // next full save would send a stale price back as `atteso`.
+          p.prezzo = res.prezzo == null ? v.valore : res.prezzo;
+          campo.value = numeroStretto(p.prezzo) != null
+            ? numIt(numeroStretto(p.prezzo)) : String(p.prezzo);
+          partenza = campo.value;
+          esito.textContent = '✓';
+          btn.disabled = true;
+        })
+        .catch(function (err) {
+          campo.disabled = false;
+          btn.disabled = false;
+          esito.textContent = '';
+          if (err && err.scaduta) return;      // the panel is gone: esci() ran
+          mostraErrore(err);
+        });
+    };
+
+    btn.onclick = salva;
+    // Enter saves: this input is not inside a form, so nothing else would.
+    campo.onkeydown = function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (!btn.disabled) salva();
+    };
+    return riga;
+  }
+
   function disegnaRigaPesce(p, box) {
     var r = document.createElement('div');
     r.className = 'pesce-riga' + (vero(p.disponibile) ? '' : ' non-disp');
@@ -898,14 +1018,9 @@
     info.className = 'info';
     var nome = document.createElement('div');
     nome.className = 'nome';
-    nome.textContent = p.nome;
+    nome.textContent = p.nome + (vero(p.disponibile) ? '' : ' · NON DISPONIBILE');
     info.appendChild(nome);
-    var det = document.createElement('div');
-    det.className = 'dett';
-    det.textContent = (numero(p.prezzo) == null ? 'prezzo del giorno'
-                       : euro(numero(p.prezzo)) + '/' + etichettaUnita(p.unita)) +
-                      (vero(p.disponibile) ? '' : ' · NON DISPONIBILE');
-    info.appendChild(det);
+    info.appendChild(disegnaPrezzoRapido(p));
     r.appendChild(info);
 
     // The worst of the silently-dead buttons: with no .catch the owner saw
@@ -916,6 +1031,11 @@
     // last catalogue load saw it, so a price the owner had meanwhile changed in
     // the sheet from his phone came back to its old value. The panel does not
     // poll, so that copy can be hours old.
+    // The three actions share one row of their own, so the price field above
+    // keeps its width whatever the product name is.
+    var azioni = document.createElement('div');
+    azioni.className = 'azioni';
+
     var sw = document.createElement('button');
     sw.className = 'cta mini vuota';
     sw.textContent = vero(p.disponibile) ? 'Esaurisci' : 'Rimetti';
@@ -932,13 +1052,13 @@
           mostraErrore(err);
         });
     };
-    r.appendChild(sw);
+    azioni.appendChild(sw);
 
     var ed = document.createElement('button');
     ed.className = 'cta mini';
     ed.textContent = 'Modifica';
     ed.onclick = function () { apriPesce(p); };
-    r.appendChild(ed);
+    azioni.appendChild(ed);
 
     var del = document.createElement('button');
     del.className = 'cta mini pericolo';
@@ -960,8 +1080,9 @@
           mostraErrore(err);
         });
     };
-    r.appendChild(del);
+    azioni.appendChild(del);
 
+    r.appendChild(azioni);
     box.appendChild(r);
   }
 

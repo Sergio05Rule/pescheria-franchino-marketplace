@@ -13,6 +13,7 @@
 #   tools/harness/_check1.html      the ten panel defects (demo + fake backend)
 #   tools/harness/_check3.html      the findings from the review of those fixes
 #   tools/harness/_check4.html      service worker: cache, offline, never-cache
+#   tools/harness/_check5.html      prices edited straight from the catalogue list
 #   tools/harness/_check-admin.html admin.js with apiUrl set and fetch answered
 #                                   by the driver: the only way to exercise a
 #                                   lost connection, a hung request or an
@@ -37,7 +38,7 @@ LOG="$(mktemp)"
 if [[ $# -gt 0 ]]; then
   PAGINE=("$@")
 else
-  PAGINE=(_check1.html _check3.html _check4.html)
+  PAGINE=(_check1.html _check3.html _check4.html _check5.html)
 fi
 
 [[ -x "$CHROME" ]] || { echo "Chrome not found at $CHROME"; exit 1; }

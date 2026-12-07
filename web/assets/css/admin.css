@@ -279,6 +279,44 @@ h2.sezione, h3.sezione {
 }
 
 .pesce-riga.non-disp { opacity: .6; }
+
+/* Two lines, always the same two: name and price on top, actions underneath.
+   Letting flex-wrap decide meant the ✕ dropped onto a line of its own on a
+   phone while the price field was squeezed to thirty pixels — the field the
+   owner has to hit first, every morning. */
+.pesce-riga .info { flex: 1 1 100%; min-width: 0; }
+.pesce-riga .azioni { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+
+/* Price, editable in the list: it is the one field that changes every morning,
+   and four taps per fish through the product sheet is not a morning routine. */
+.prezzo-rapido { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+
+.prezzo-campo {
+  /* No shrinking: inside a flex row the input gave up its width first, and an
+     input you cannot read the number in is worse than no input. 108px so the
+     "del giorno" placeholder fits: a clipped "del giorn" reads like a bug. */
+  flex: 0 0 108px;
+  padding: 7px 8px;
+  border: 1px solid var(--bordo);
+  border-radius: 10px;
+  background: var(--sfondo);
+  color: var(--testo);
+  font-size: 15px;
+  font-weight: 700;
+  /* 16px would be ideal against iOS zoom-on-focus, but the row would wrap on a
+     narrow phone; the field is short enough that the zoom is not disorienting. */
+  font-variant-numeric: tabular-nums;
+}
+.prezzo-campo:focus { outline: 2px solid var(--blu); outline-offset: 1px; }
+.prezzo-campo:disabled { opacity: .6; }
+
+.prezzo-unita { font-size: 13px; color: var(--testo-tenue); font-weight: 600; }
+
+/* Hidden until the value actually changes, so the row stays quiet while the
+   owner is only reading prices. */
+.prezzo-salva[disabled] { opacity: 0; pointer-events: none; }
+
+.prezzo-esito { font-size: 15px; font-weight: 800; color: var(--ok); min-width: 14px; }
 .pesce-riga .info { flex: 1; min-width: 120px; }
 .pesce-riga .nome { font-weight: 700; }
 .pesce-riga .dett { font-size: 13px; color: var(--testo-tenue); }

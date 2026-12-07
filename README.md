@@ -31,10 +31,15 @@ are POSTed to a Cloudflare Worker, which validates them, appends a row to a
 private sheet and sends a Telegram message to the shop.
 
 **For the owner.** A separate page behind a PIN: today's orders, a shopping list
-that adds up quantities per fish for the next three days, the catalogue (price,
-availability, preparations), a form to register a counter order, and a switch
-that closes bookings. Everything he changes lands in the same sheet he already
-edits by hand.
+that adds up quantities per fish for the next three days, the catalogue, a form
+to register a counter order, and a switch that closes bookings. Everything he
+changes lands in the same sheet he already edits by hand.
+
+Prices are editable **straight from the catalogue list** — one field per row,
+one tap to save — because that is the job he does every morning before opening,
+on a phone, and four taps per fish through a product sheet is not a routine
+anyone keeps up. Each save writes that one cell and nothing else, so it cannot
+put back the nine other columns as they were when the page was opened.
 
 **Offline.** A service worker keeps the shell and the pictures on the phone, so
 the site opens where the signal does not. The catalogue is always fetched from

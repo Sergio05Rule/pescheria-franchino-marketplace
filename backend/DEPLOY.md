@@ -89,11 +89,24 @@ TELEGRAM_CHAT_ID = "-100XXXXXXXXXX"   # id del gruppo (negativo), lista separata
 ALLOWED_ORIGIN   = "https://sergio05rule.github.io"   # schema + host, senza percorso
 ```
 
+> **Il PIN del pannello** è già stato scelto e sta nel file dei segreti locale,
+> fuori dal repo (`~/.claude/pescheria-franchino.secrets.env`): qui non si
+> scrive, perché questa repo è pubblica. Si cambia in qualsiasi momento
+> rilanciando `wrangler secret put ADMIN_PIN` e rifacendo il deploy.
+>
+> Sei cifre sono un milione di combinazioni, e `auth.js` chiude l'endpoint dopo
+> 8 tentativi sbagliati per IP ogni 15 minuti: da un solo IP servirebbero anni.
+> Un attacco distribuito su mille indirizzi ci metterebbe un paio di giorni, e
+> dietro il PIN ci sono i nomi e i telefoni degli ordini degli ultimi 30 giorni:
+> se un giorno vuoi alzare l'asticella, otto cifre costano uguale al titolare
+> (il PIN si digita una volta per sessione da 8 ore) e moltiplicano lo spazio
+> per cento.
+
 I segreti, uno alla volta (li chiede da tastiera, non restano nella cronologia
 della shell):
 
 ```bash
-npx wrangler secret put ADMIN_PIN              # 8+ cifre, non 123456
+npx wrangler secret put ADMIN_PIN              # la password del pannello
 npx wrangler secret put SESSION_SECRET         # stringa casuale lunga: openssl rand -hex 32
 npx wrangler secret put TURNSTILE_SECRET       # dal passo 6
 npx wrangler secret put TELEGRAM_TOKEN         # dal passo 7

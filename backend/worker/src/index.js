@@ -15,7 +15,7 @@
 import {
   ORDER_HEAD, CATALOG_HEAD, makeCode, isValidDay, dayString, shopForDay,
   cleanItems, itemsJson, cleanCustomer, parseItems, toNumber,
-  normalizeId, cleanProduct, isTrue, findCatalogRow, sameRow,
+  normalizeId, cleanProduct, cleanPrice, isTrue, findCatalogRow, sameRow,
 } from './lib.js';
 import {
   readRange, appendRow, updateCell, updateRow, deleteRow, tabGid,
@@ -149,8 +149,8 @@ async function pulisciOrdiniVecchi(env) {
 
 const AZIONI_ADMIN = {
   adminOrders, adminPivot, adminArchive, adminAddOrder,
-  adminCatalog, adminUpsertProduct, adminSetAvailability, adminDeleteProduct,
-  adminToggleOrders,
+  adminCatalog, adminUpsertProduct, adminSetAvailability, adminSetPrice,
+  adminDeleteProduct, adminToggleOrders,
 };
 
 async function route(b, env, ip) {
@@ -506,6 +506,26 @@ async function adminSetAvailability(b, env) {
   const valore = isTrue(b.disponibile) ? 'SI' : 'NO';
   await updateCell(env, env.CATALOG_SHEET_ID, `${CATALOG_TAB}!H${t.riga}`, valore);
   return { ok: true, disponibile: valore };
+}
+
+// One cell, column G, and nothing else. Changing prices is THE daily job: the
+// owner retypes a handful of them every morning, standing at the counter. Doing
+// it through adminUpsertProduct would mean sending the whole product back and
+// overwriting nine other columns with whatever the panel last read — the lost
+// write that adminSetAvailability exists to avoid, on the field that is most
+// often stale precisely because it is the one that changes.
+async function adminSetPrice(b, env) {
+  const id = normalizeId(b.id);
+  if (!id) return { ok: false, error: 'id mancante' };
+  const prezzo = cleanPrice(b.prezzo);
+  if (prezzo.error) return { ok: false, error: prezzo.error };
+
+  const righe = await readRange(env, env.CATALOG_SHEET_ID, `${CATALOG_TAB}!A2:J`);
+  const t = findCatalogRow(righe, id);
+  if (t.error) return { ok: false, error: t.error };
+  if (!t.riga) return { ok: false, error: 'prodotto non trovato' };
+  await updateCell(env, env.CATALOG_SHEET_ID, `${CATALOG_TAB}!G${t.riga}`, prezzo.valore);
+  return { ok: true, prezzo: prezzo.valore };
 }
 
 async function adminDeleteProduct(b, env) {

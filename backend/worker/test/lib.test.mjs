@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { cleanItems, itemsJson, isValidDay, makeCode, shopForDay, cleanCustomer, parseItems,
-  cleanProduct, normalizeId, isTrue, findCatalogRow, sameRow, CATALOG_HEAD,
+  cleanProduct, cleanPrice, normalizeId, isTrue, findCatalogRow, sameRow, CATALOG_HEAD,
   MAX_ARTICOLI, MAX_QTA, MAX_PREZZO, UNITA, PASSO_DEFAULT }
   from '../src/lib.js';
 
@@ -114,6 +114,22 @@ t('il rifiuto dice quali righe',
 t('una sola riga che normalizza -> accettata',
   findCatalogRow([['Vongole Veraci ']], 'vongole-veraci').riga === 2);
 
+/* --- prezzo dalla lista del catalogo ---
+ * E' la modifica che il titolare fa ogni mattina, quindi passa per una regola
+ * sua: piu' severa di cleanProduct, che gira anche su righe gia' nel foglio. */
+console.log('--- prezzo scritto a mano nella lista ---');
+t('12,50 -> 12.5',              cleanPrice('12,50').valore === '12.5');
+t('12.50 -> 12.5',              cleanPrice('12.50').valore === '12.5');
+t('vuoto resta vuoto (prezzo del giorno)', cleanPrice('').valore === '');
+t('spazi -> vuoto',             cleanPrice('   ').valore === '');
+t('"12,50 €" rifiutato',        !!cleanPrice('12,50 €').error);
+t('"ciao" rifiutato',           !!cleanPrice('ciao').error);
+t('negativo rifiutato',         !!cleanPrice('-3').error);
+t('assurdo rifiutato',          !!cleanPrice(String(MAX_PREZZO + 1)).error);
+t('zero accettato (pesce in regalo)', cleanPrice('0').valore === '0');
+t('il messaggio dice cosa fare',
+  /12,50|del giorno/.test(cleanPrice('ciao').error || ''), cleanPrice('ciao').error);
+
 /* --- lost writes on the product form ---
  * The save rewrites all ten columns and the panel does not poll, so without a
  * comparison a price raised in the sheet at 9:00 was put back to its old
@@ -160,10 +176,10 @@ const specchio = new Function(`
   'use strict';
   ${bloccoCostanti ? bloccoCostanti[0] : ''}
   ${['numero', 'numeroStretto', 'vero', 'normId', 'validaArticoli', 'validaProdotto',
-     'trovaDemo', 'stessaRiga']
+     'validaPrezzo', 'trovaDemo', 'stessaRiga']
     .map((n) => estraiFunzione(srcAdmin, n)).join('\n')}
   return { validaArticoli: validaArticoli, validaProdotto: validaProdotto,
-           trovaDemo: trovaDemo, stessaRiga: stessaRiga,
+           validaPrezzo: validaPrezzo, trovaDemo: trovaDemo, stessaRiga: stessaRiga,
            limiti: { MAX_ARTICOLI: MAX_ARTICOLI, MAX_QTA: MAX_QTA, MAX_PREZZO: MAX_PREZZO,
                      UNITA: UNITA, PASSO_DEFAULT: PASSO_DEFAULT, CAMPI: CAMPI } };
 `)();
@@ -254,6 +270,18 @@ const CASI_RIGA = [
 CASI_RIGA.forEach(([nome, riga]) => {
   t(`confronto riga "${nome}": stesso verdetto`,
     sameRow(comeLetta, riga) === specchio.stessaRiga(comeLetta, comeOggetto(riga)));
+});
+
+// Prezzo: stesso verdetto e stesso valore scritto nel foglio.
+const CASI_PREZZO = ['12,50', '12.50', '', '   ', '12,50 €', 'ciao', '-3', '0',
+                     String(MAX_PREZZO + 1), '9999'];
+CASI_PREZZO.forEach((caso) => {
+  const w = cleanPrice(caso);
+  const a = specchio.validaPrezzo(caso);
+  t(`prezzo ${JSON.stringify(caso)}: stesso verdetto`, !!w.error === !!a.error);
+  if (!w.error && !a.error) {
+    t(`prezzo ${JSON.stringify(caso)}: stesso valore`, w.valore === a.valore);
+  }
 });
 
 console.log(`\n${pass} passati, ${fail} falliti`);

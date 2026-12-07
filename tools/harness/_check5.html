@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="it">
+<head><meta charset="utf-8"><title>driver 5: prezzi dalla lista</title><style>iframe{display:none}</style></head>
+<body>
+<pre id="out">in corso…</pre>
+<div id="box"></div>
+<script>
+/* Changing prices is the daily job, so it gets its own suite: the value that
+   reaches the sheet, what happens to the other nine columns, and what the owner
+   is told when he fat-fingers it. */
+var out = [];
+function check(n, c, d) { out.push((c ? 'OK   ' : 'FAIL ') + n + (c || !d ? '' : ' — ' + d)); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function until(f, ms) {
+  var lim = ms || 4000;
+  return new Promise(function (res) {
+    var t = 0, tick = function () {
+      var v = false; try { v = f(); } catch (e) { v = false; }
+      if (v) return res(true);
+      t += 25; if (t >= lim) return res(false); setTimeout(tick, 25);
+    }; tick();
+  });
+}
+function frame(src) {
+  return new Promise(function (res) {
+    var f = document.createElement('iframe');
+    f.width = 420; f.height = 900; f.onload = function () { res(f); }; f.src = src;
+    document.getElementById('box').appendChild(f);
+  });
+}
+var KEY = 'franchino.demoAdmin.v1';
+function store() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function prodotto(id) {
+  return (store().catalog || []).filter(function (p) { return p.id === id; })[0] || {};
+}
+function riga(doc, nome) {
+  return Array.prototype.filter.call(doc.querySelectorAll('#lista-catalogo .pesce-riga'),
+    function (r) { return r.textContent.indexOf(nome) >= 0; })[0] || null;
+}
+function campo(r) { return r.querySelector('.prezzo-campo'); }
+function salva(r) { return r.querySelector('.prezzo-salva'); }
+function esito(r) { return r.querySelector('.prezzo-esito'); }
+function scrivi(el, v) {
+  el.value = v;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function seed() {
+  localStorage.setItem(KEY, JSON.stringify({
+    orders: [], ordiniAperti: true, seeded: true,
+    catalog: [
+      { id: 'orata', nome: 'Orata', categoria: 'pesce', unita: 'kg', passo: '0.5',
+        minimo: '0.5', prezzo: '12.5', disponibile: 'SI', preparazioni: 'intero,sfilettato',
+        immagine: 'orata.svg' },
+      { id: 'cozze', nome: 'Cozze', categoria: 'frutti', unita: 'conf', passo: '1',
+        minimo: '1', prezzo: '', disponibile: 'SI', preparazioni: '', immagine: '' },
+      // Prezzo che il foglio tiene come testo libero: il campo lo deve mostrare
+      // come sta scritto, non riformattato.
+      { id: 'polpo', nome: 'Polpo', categoria: 'cefalopodi', unita: 'pz', passo: '1',
+        minimo: '1', prezzo: '€ 18,00', disponibile: 'SI', preparazioni: '', immagine: '' }
+    ]
+  }));
+}
+
+(async function () {
+  try {
+    seed();
+    var f = await frame('admin.html');
+    var d = f.contentDocument, w = f.contentWindow;
+    w.alert = function (m) { (w.__alerts = w.__alerts || []).push(String(m)); };
+    await until(function () { return d.querySelectorAll('#lista-catalogo .pesce-riga').length >= 3; });
+
+    var rOrata = riga(d, 'Orata');
+    check('ogni riga ha il campo prezzo', !!campo(rOrata) && !!salva(rOrata));
+    check('il prezzo compare in formato italiano', campo(rOrata).value === '12,5',
+      campo(rOrata).value);
+    check('l\'unità è accanto al campo',
+      rOrata.querySelector('.prezzo-unita').textContent === '€/kg',
+      rOrata.querySelector('.prezzo-unita').textContent);
+    check('«Salva» è spento finché non cambi niente', salva(rOrata).disabled === true);
+    check('prezzo vuoto: il campo dice «del giorno»',
+      campo(riga(d, 'Cozze')).placeholder.indexOf('del giorno') >= 0 &&
+      campo(riga(d, 'Cozze')).value === '');
+    check('prezzo testuale nel foglio: mostrato come sta scritto',
+      campo(riga(d, 'Polpo')).value === '€ 18,00', campo(riga(d, 'Polpo')).value);
+
+    // Il caso di tutte le mattine.
+    scrivi(campo(rOrata), '15,80');
+    check('appena cambi, «Salva» si accende', salva(rOrata).disabled === false);
+    salva(rOrata).click();
+    await until(function () { return prodotto('orata').prezzo === '15.8'; });
+    check('il prezzo arriva nel foglio come numero', prodotto('orata').prezzo === '15.8',
+      JSON.stringify(prodotto('orata').prezzo));
+    check('le altre nove colonne non si toccano',
+      prodotto('orata').preparazioni === 'intero,sfilettato' &&
+      prodotto('orata').immagine === 'orata.svg' &&
+      prodotto('orata').disponibile === 'SI' &&
+      prodotto('orata').passo === '0.5',
+      JSON.stringify(prodotto('orata')));
+    check('a salvataggio fatto compare la spunta', esito(rOrata).textContent === '✓');
+    check('e «Salva» torna spento', salva(rOrata).disabled === true);
+
+    // Invio salva: è la tastiera del telefono, non si va a cercare il bottone.
+    scrivi(campo(rOrata), '16');
+    campo(rOrata).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await until(function () { return prodotto('orata').prezzo === '16'; });
+    check('Invio nel campo salva', prodotto('orata').prezzo === '16');
+
+    // Svuotare torna a «prezzo del giorno», che è una scelta legittima.
+    scrivi(campo(rOrata), '');
+    salva(rOrata).click();
+    await until(function () { return prodotto('orata').prezzo === ''; });
+    check('svuotare il campo rimette «prezzo del giorno»', prodotto('orata').prezzo === '');
+
+    // Errori: devono fermarsi prima del foglio e dirlo.
+    var prima = prodotto('cozze').prezzo;
+    scrivi(campo(riga(d, 'Cozze')), 'dieci euro');
+    salva(riga(d, 'Cozze')).click();
+    await until(function () { return (w.__alerts || []).length > 0; });
+    check('un prezzo non numerico viene rifiutato con una frase utile',
+      /numero|12,50/.test((w.__alerts || [])[0] || ''), JSON.stringify(w.__alerts));
+    check('e non arriva nel foglio', prodotto('cozze').prezzo === prima);
+
+    scrivi(campo(riga(d, 'Cozze')), '-5');
+    salva(riga(d, 'Cozze')).click();
+    await until(function () { return (w.__alerts || []).length > 1; });
+    check('un prezzo negativo viene rifiutato',
+      /negativ/i.test((w.__alerts || [])[1] || '') && prodotto('cozze').prezzo === prima,
+      JSON.stringify(w.__alerts));
+
+    // La lista non si ridisegna: il titolare sta scorrendo e scrivendo.
+    scrivi(campo(riga(d, 'Polpo')), '18');
+    var stessoNodo = campo(riga(d, 'Polpo'));
+    salva(riga(d, 'Polpo')).click();
+    await until(function () { return prodotto('polpo').prezzo === '18'; });
+    check('la lista non viene ridisegnata sotto le dita',
+      campo(riga(d, 'Polpo')) === stessoNodo);
+    check('il campo mostra il valore salvato', campo(riga(d, 'Polpo')).value === '18',
+      campo(riga(d, 'Polpo')).value);
+
+    f.remove();
+  } catch (e) {
+    out.push('FAIL harness — ' + (e && e.message ? e.message : e) +
+             ' @ ' + (e && e.stack ? String(e.stack).split('\n')[1] : '?'));
+  }
+  var ko = out.filter(function (r) { return r.indexOf('FAIL') === 0; }).length;
+  var tot = out.length;
+  out.push('', 'TOTALE: ' + tot + ' controlli, ' + ko + ' falliti');
+  document.getElementById('out').textContent = out.join('\n');
+  // The result also travels as an HTTP request, which serve.py logs: --dump-dom
+  // photographs the page when the virtual time budget expires, and virtual time
+  // waits for timers and network but not for a service worker activating or a
+  // barcode being decoded.
+  new Image().src = '/esito/' + encodeURIComponent(out.join('\n'));
+})();
+</script>
+</body>
+</html>
