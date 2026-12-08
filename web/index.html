@@ -31,7 +31,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <!-- ?v= is a cache buster: BUMP IT whenever app.css or app.js changes, or
      returning customers keep the old file. No build step means no hashing. -->
-<link rel="stylesheet" href="assets/css/app.css?v=13">
+<link rel="stylesheet" href="assets/css/app.css?v=14">
 </head>
 <body>
 
@@ -48,6 +48,15 @@
        endpoint is unprotected. Shown to the owner, not a silent log line. -->
   <div id="barra-insicura" hidden>🚨 ATTENZIONE: Turnstile non configurato —
     l'invio ordini è esposto. Non diffondere il QR code.</div>
+
+  <!-- No backend: orders go nowhere. This used to be announced only on the
+       final screen, AFTER the customer had chosen fish, filled the form and
+       believed he had booked. It cost a real test order on 08/12/2026: the
+       service worker was still serving the previous config.js, the site was in
+       demo without saying so, and the code on screen looked exactly like a real
+       one. If orders cannot be sent, the customer must know before he starts. -->
+  <div id="barra-demo-ordini" hidden>⚠️ MODALITÀ DEMO — le prenotazioni
+    <b>non</b> vengono inviate a nessuno. Chiamaci per ordinare davvero.</div>
 
   <!-- Shown when products were dropped from a stored cart because they sold out -->
   <div id="avviso-rimossi" class="avviso-rimossi" hidden></div>
@@ -223,7 +232,7 @@
 
 </div>
 
-<script src="assets/js/config.js?v=13"></script>
-<script src="assets/js/app.js?v=13"></script>
+<script src="assets/js/config.js?v=14"></script>
+<script src="assets/js/app.js?v=14"></script>
 </body>
 </html>

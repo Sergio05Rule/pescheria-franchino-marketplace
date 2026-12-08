@@ -1061,6 +1061,10 @@
     // endpoint open. Say it on screen rather than in a console nobody reads.
     $('barra-insicura').hidden = !(CFG.apiUrl && !CFG.turnstileSiteKey);
 
+    // No backend: say so NOW, not on the final screen. See the comment on this
+    // element in index.html for what it cost to learn.
+    $('barra-demo-ordini').hidden = !!CFG.apiUrl;
+
     // Promo only when orders actually reach a server.
     if (CFG.apiUrl && CFG.promo) {
       $('barra-promo').textContent = CFG.promo;

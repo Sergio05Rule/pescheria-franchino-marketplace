@@ -20,10 +20,22 @@
  *     fallback, and it comes back marked (X-Da-Cache) so the page can say out
  *     loud that those prices are the last ones it managed to read.
  *
+ *   - config.js is network-first, not cache-first like the rest of the shell:
+ *     it decides whether a backend exists at all, and a stale copy makes the
+ *     app answer a real customer with a fake order code. See the comment at
+ *     that branch in the fetch handler.
+ *
  * Bump VERSIONE together with the ?v= cache buster in index.html: on activate
  * every other cache is deleted, which is how a deploy takes effect.
+ *
+ * But do NOT trust the ?v= alone to ship a change: cachePoiRete matches with
+ * ignoreSearch, so the query string does not identify a cache entry here, and
+ * a bumped VERSIONE only reaches the page on the SECOND visit — the first one
+ * is what installs the new worker, after it has already loaded the old files.
+ * Anything whose staleness would be worse than a slow load belongs on
+ * retePoiCache instead.
  */
-var VERSIONE = 'franchino-v13';
+var VERSIONE = 'franchino-v14';
 var CACHE_SHELL = VERSIONE + '-shell';
 var CACHE_DATI = VERSIONE + '-dati';
 var CACHE_IMG = VERSIONE + '-img';
@@ -166,6 +178,27 @@ self.addEventListener('fetch', function (e) {
   }
   if (/catalog\.json$/.test(url.pathname)) {
     e.respondWith(retePoiCache(req, CACHE_DATI));
+    return;
+  }
+
+  // config.js is network-first, unlike the rest of the shell, because it is the
+  // file that decides WHERE AN ORDER GOES. Served from cache it is not a stale
+  // style or an old button label: with an older copy the app believes there is
+  // no backend, runs in demo, and answers the customer with an order code that
+  // looks exactly like a real one while nothing was sent.
+  //
+  // That is not hypothetical — it happened to the first real test order, on
+  // 08/12/2026. index.html already came from the network (see navigazione), so
+  // the page asked for config.js?v=13, and cachePoiRete matched the cached copy
+  // with ignoreSearch — which is what makes the ?v= cache buster powerless
+  // here. Bumping VERSIONE does fix it, but only from the SECOND visit: the
+  // page that triggers the update has already loaded the old files.
+  //
+  // Network-first costs one request for four kilobytes and still works offline,
+  // because retePoiCache falls back to the cache when the fetch fails. There is
+  // no reading of this trade-off where the cached copy is worth more.
+  if (/\/assets\/js\/config\.js$/.test(url.pathname)) {
+    e.respondWith(retePoiCache(req, CACHE_SHELL));
     return;
   }
 

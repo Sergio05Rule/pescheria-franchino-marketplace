@@ -196,7 +196,7 @@ warning.
 
 ```bash
 cd backend/worker && npm test   # 139 checks: validation, demo/production parity
-./tools/check-browser.sh        # 100 checks driving real Chrome
+./tools/check-browser.sh        # 104 checks driving real Chrome
 ./tools/check-worker.sh         # 46 checks against the Worker running in workerd
 ./tools/check-qr.sh             # decodes the QR with Chrome's own reader
 

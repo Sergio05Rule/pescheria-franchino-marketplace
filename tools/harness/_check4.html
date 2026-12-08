@@ -76,9 +76,26 @@ var VERSIONE = null;
 
     // A response that came from the cache is marked, because the page has to be
     // able to say so to the customer when prices are involved.
-    var css = await fetch('assets/css/app.css?v=11');
+    // ?v= inventato di proposito: cachePoiRete fa match con ignoreSearch, e
+    // questo controlla proprio che il numero di versione NON identifichi una
+    // voce di cache. Scriverci un numero vero farebbe sembrare che il cache
+    // buster funzioni, che è l'illusione costata un ordine di prova.
+    var css = await fetch('assets/css/app.css?v=qualunque');
     check('un file della shell torna dalla cache ed è marcato',
       css.headers.get('X-Da-Cache') === '1', 'header=' + css.headers.get('X-Da-Cache'));
+
+    // config.js NON deve mai arrivare dalla cache quando c'è rete: è il file
+    // che decide se esiste un backend, cioè DOVE VA UN ORDINE. Con una copia
+    // vecchia l'app va in demo e risponde a un cliente vero con un codice che
+    // sembra reale mentre non è stato inviato niente. Succede davvero: è
+    // accaduto al primo ordine di prova, l'08/12/2026.
+    var cfg = await fetch('assets/js/config.js?v=qualunque');
+    check('config.js arriva dalla RETE, non dalla cache',
+      cfg.headers.get('X-Da-Cache') === null,
+      'header=' + cfg.headers.get('X-Da-Cache'));
+    var testo = await cfg.text();
+    check('ed è la copia appena servita, non una vecchia',
+      /apiUrl:/.test(testo), 'apiUrl non trovato nel file servito');
 
     // Dead network on the catalogue: it must serve the last copy, marked.
     var finto = 'http://127.0.0.1:1/catalog.json';

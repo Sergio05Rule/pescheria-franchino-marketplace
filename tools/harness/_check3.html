@@ -260,6 +260,17 @@ async function messaggioServer() {
   await until(function () { return d.getElementById('caricamento').hidden; }, 4000);
   await until(function () { return d.getElementById('in-ritiro').options.length > 0; }, 2000);
 
+  // Il server locale serve config.js con apiUrl svuotato, quindi qui siamo in
+  // demo: la barra deve dirlo PRIMA che il cliente scelga, non dopo che crede
+  // di aver prenotato. Prima l'unico avviso era sulla schermata finale, e un
+  // ordine di prova vero è finito nel nulla con un codice che sembrava buono.
+  check('in demo l\'avviso compare subito, in cima alla pagina',
+    d.getElementById('barra-demo-ordini').hidden === false);
+  check('e dice che la prenotazione non viene inviata',
+    /non.*vengono inviate|non.*inviata/i.test(
+      d.getElementById('barra-demo-ordini').textContent),
+    d.getElementById('barra-demo-ordini').textContent.trim().slice(0, 80));
+
   // From here the site believes it has a backend: CFG.apiUrl is read at submit.
   var risposta = { ok: false, error: 'In questo momento le prenotazioni sono chiuse.' };
   var rigetta = false;
