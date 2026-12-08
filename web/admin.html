@@ -8,8 +8,8 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="assets/img/favicon.png">
 <!-- ?v= is a cache buster: bump it whenever these files change (see index.html). -->
-<link rel="stylesheet" href="assets/css/app.css?v=11">
-<link rel="stylesheet" href="assets/css/admin.css?v=12">
+<link rel="stylesheet" href="assets/css/app.css?v=13">
+<link rel="stylesheet" href="assets/css/admin.css?v=13">
 </head>
 <body>
 
@@ -27,8 +27,14 @@
       <form id="form-pin" class="riquadro">
         <label class="campo">
           <span>PIN</span>
+          <!-- Eight dots because the PIN is eight digits, and it may start with
+               a zero: it travels as a STRING all the way to the comparison in
+               auth.js. Nothing may ever read it as a number — a leading zero
+               would be eaten, and the owner would be locked out of his own shop
+               by a PIN that looks right on paper. tools/check-worker.sh pins
+               this down with a test PIN that starts with two zeros. -->
           <input type="password" id="in-pin" inputmode="numeric" autocomplete="current-password"
-                 placeholder="••••••" enterkeyhint="go">
+                 placeholder="••••••••" enterkeyhint="go">
           <div class="errore-testo" id="err-pin" hidden></div>
         </label>
         <button class="cta piena" type="submit" id="btn-entra">Entra</button>
@@ -168,7 +174,7 @@
 
 </div>
 
-<script src="assets/js/config.js?v=11"></script>
-<script src="assets/js/admin.js?v=12"></script>
+<script src="assets/js/config.js?v=13"></script>
+<script src="assets/js/admin.js?v=13"></script>
 </body>
 </html>

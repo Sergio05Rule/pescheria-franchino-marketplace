@@ -23,7 +23,7 @@
  * Bump VERSIONE together with the ?v= cache buster in index.html: on activate
  * every other cache is deleted, which is how a deploy takes effect.
  */
-var VERSIONE = 'franchino-v11';
+var VERSIONE = 'franchino-v13';
 var CACHE_SHELL = VERSIONE + '-shell';
 var CACHE_DATI = VERSIONE + '-dati';
 var CACHE_IMG = VERSIONE + '-img';

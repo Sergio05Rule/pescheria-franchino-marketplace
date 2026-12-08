@@ -6,8 +6,12 @@ window.FRANCHINO_CONFIG = {
 
   /* --- Backend (empty = demo mode: catalogue from catalog.json, orders not sent) --- */
 
-  // Google Apps Script web app /exec URL. Writes only (orders + admin).
-  apiUrl: '',
+  // Cloudflare Worker endpoint. Writes only (orders + admin); the catalogue is
+  // read straight from the public sheet over gviz, without touching this.
+  // Not a secret: the customer's browser calls it on every order. What protects
+  // it is Turnstile on the order action, the PIN on the admin ones, and
+  // ALLOWED_ORIGIN, which refuses any page that is not the shop's.
+  apiUrl: 'https://franchino-api.banco-del-pesce.workers.dev',
 
   // ID of the PUBLIC catalogue spreadsheet, read over gviz (~200ms, no quota).
   // This value is NOT a secret and cannot be one: the customer's browser calls
@@ -20,7 +24,7 @@ window.FRANCHINO_CONFIG = {
 
   // Cloudflare Turnstile site key (public half). Mandatory in production: the
   // order endpoint is anonymous and cannot carry a password.
-  turnstileSiteKey: '',
+  turnstileSiteKey: '0x4AAAAAAGmPYCP_TP30-QAR',
 
   /* --- Shop --- */
 
@@ -72,7 +76,12 @@ window.FRANCHINO_CONFIG = {
   // so a discount is never advertised while orders go nowhere. Empty = no bar.
   // It is a promise to real customers: keep it true, and clear it when the
   // offer ends.
-  promo: '🐟 10% di sconto per chi ordina da qui, offerta limitata!',
+  // Emptied on 08/12/2026, when apiUrl was switched on. Until then the bar was
+  // invisible (it only shows with a live backend), so the discount was never
+  // promised to anyone. Now it would be: and the owner has not agreed to a 10%
+  // discount — nor confirmed the prices it would apply to. Put the sentence
+  // back the day he says yes.
+  promo: '',
 
   // Forces the red "prezzi di esempio" bar regardless of where the catalogue
   // came from. catalog.json carries its own priceDemo flag, but the Google

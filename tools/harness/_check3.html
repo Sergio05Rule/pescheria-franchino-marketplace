@@ -264,6 +264,11 @@ async function messaggioServer() {
   var risposta = { ok: false, error: 'In questo momento le prenotazioni sono chiuse.' };
   var rigetta = false;
   w.FRANCHINO_CONFIG.apiUrl = 'http://finto.invalid/api';
+  // Senza chiave anti-bot: qui si provano i messaggi d'errore della RETE e i
+  // rifiuti del server. Con una site key configurata il controllo Turnstile
+  // scatta prima della fetch e ogni invio si fermerebbe lì, misurando il gate
+  // invece di quello che questi due controlli esistono per misurare.
+  w.FRANCHINO_CONFIG.turnstileSiteKey = '';
   w.fetch = function () {
     if (rigetta) return Promise.reject(new TypeError('Failed to fetch'));
     return Promise.resolve({ ok: true, json: function () { return Promise.resolve(risposta); } });

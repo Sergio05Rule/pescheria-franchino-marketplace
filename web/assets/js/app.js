@@ -744,7 +744,13 @@
   // Loaded only when a site key exists: no key means demo or local preview, and
   // pulling a third-party script into those adds nothing.
   function caricaTurnstile() {
-    if (!CFG.turnstileSiteKey) return;
+    // Both conditions, not just the key. The comment above used to read "no key
+    // means demo", which was true only while the site key was unset: with a key
+    // configured and apiUrl empty — a local preview, or the browser suite — the
+    // widget would load from Cloudflare on a hostname it does not know, never
+    // hand out a token, and the submit gate below would refuse every order with
+    // no way out. Demo mode is `apiUrl` being empty, and nothing else.
+    if (!CFG.apiUrl || !CFG.turnstileSiteKey) return;
     window.__tsReady = function () {
       if (!window.turnstile) return;
       tsWidget = window.turnstile.render('#turnstile', {
@@ -824,7 +830,7 @@
 
     // Without a solved challenge the request is certain to be refused, and the
     // generic "controlla la connessione" would be a lie.
-    if (CFG.turnstileSiteKey && !tsToken) {
+    if (CFG.apiUrl && CFG.turnstileSiteKey && !tsToken) {
       mostraErrore(tsWidget === null
         ? 'La verifica anti-bot non si è caricata. Disattiva eventuali blocchi e ricarica la pagina.'
         : 'Completa la verifica anti-bot qui sopra, poi reinvia.');

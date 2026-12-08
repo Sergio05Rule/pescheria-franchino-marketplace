@@ -32,10 +32,18 @@ function frame(src) {
   });
 }
 
-var VERSIONE = 'franchino-v11';
+// Letta da sw.js, non ricopiata qui: questa riga era 'franchino-v11' scritta a
+// mano, e al primo cambio di versione i sette controlli sulla cache hanno
+// iniziato a cercare un nome che non esisteva più — fallendo tutti insieme e
+// dando la colpa al service worker, che funzionava benissimo.
+var VERSIONE = null;
 
 (async function () {
   try {
+    var sorgente = await (await fetch('sw.js', { cache: 'no-store' })).text();
+    var m = sorgente.match(/VERSIONE\s*=\s*'([^']+)'/);
+    check('la versione si legge da sw.js', !!m, 'non trovata in sw.js');
+    VERSIONE = m ? m[1] : 'ignota';
     // Clean start: a worker left over from an earlier run would skew everything.
     var vecchie = await navigator.serviceWorker.getRegistrations();
     for (var r of vecchie) await r.unregister();
