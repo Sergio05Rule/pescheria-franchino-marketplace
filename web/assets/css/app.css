@@ -214,6 +214,9 @@ button { font: inherit; cursor: pointer; border: 0; background: none; color: inh
   overflow: hidden;
 }
 
+/* <picture> è inline per difetto: senza questo l'immagine non riempie il
+   riquadro e sotto resta la riga vuota dell'interlinea. */
+.card .foto picture { display: block; width: 100%; height: 100%; }
 .card .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .card .corpo { padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
@@ -314,6 +317,7 @@ button { font: inherit; cursor: pointer; border: 0; background: none; color: inh
 }
 
 .riga .mini { width: 52px; height: 52px; border-radius: 12px; background: #e7eefb; display: grid; place-items: center; font-size: 26px; flex: 0 0 auto; overflow: hidden; }
+.riga .mini picture { display: block; width: 100%; height: 100%; }
 .riga .mini img { width: 100%; height: 100%; object-fit: cover; }
 .riga .info { flex: 1; min-width: 0; }
 .riga .info .nome { font-weight: 700; font-size: 16px; }

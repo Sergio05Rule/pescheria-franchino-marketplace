@@ -65,3 +65,7 @@ backend/worker/wrangler.locale.toml
 
 backend/worker/.conf-*.toml
 backend/worker/.stato-test/
+
+# Foto originali generate (1024x1024, ~460 KB ciascuna, 17 MB in tutto).
+# Materiale di partenza: nel sito vanno le versioni ottimizzate.
+data/foto-originali/

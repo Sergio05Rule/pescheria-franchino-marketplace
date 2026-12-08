@@ -35,7 +35,7 @@
  * Anything whose staleness would be worse than a slow load belongs on
  * retePoiCache instead.
  */
-var VERSIONE = 'franchino-v14';
+var VERSIONE = 'franchino-v15';
 var CACHE_SHELL = VERSIONE + '-shell';
 var CACHE_DATI = VERSIONE + '-dati';
 var CACHE_IMG = VERSIONE + '-img';

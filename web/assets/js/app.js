@@ -66,6 +66,51 @@
     return catalogo.prodotti.filter(function (p) { return p.id === pid; })[0];
   }
 
+  /* L'immagine di un prodotto, con tre livelli di riserva dietro.
+   *
+   * Un <picture> invece di un <img>: il foglio contiene UN nome (orata.jpg) e
+   * il browser sceglie da sé fra WebP e JPEG. WebP pesa la metà su queste foto
+   * — ghiaccio tritato, tutto dettaglio fine, 80 KB contro 164 — ma chi ha un
+   * telefono che non lo legge deve ricevere una fotografia, non un disegno.
+   *
+   * Poi: l'illustrazione .svg con lo stesso nome, che resta nel repo. Serve
+   * mentre le foto arrivano una alla volta, e il giorno che il titolare
+   * aggiunge un pesce dal pannello senza avere la foto. Il disegno giusto vale
+   * la riga in più, perché l'emoji della categoria è la stessa per sedici
+   * prodotti: «🐟» non distingue un'alice da un branzino.
+   *
+   * Dentro un <picture> il browser NON prova la sorgente successiva quando
+   * quella scelta risponde 404 — sceglie per tipo supportato, non per
+   * esistenza. Quindi il <source> webp va rimosso a mano prima di ripiegare,
+   * o continuerebbe a vincere lui.
+   */
+  function immagineProdotto(p, alt, contenitore, pigra) {
+    var base = 'assets/img/products/';
+    var nudo = String(p.img).replace(/\.[a-z0-9]+$/i, '');
+    var pic = document.createElement('picture');
+
+    var sorgente = document.createElement('source');
+    sorgente.type = 'image/webp';
+    sorgente.srcset = base + nudo + '.webp';
+    pic.appendChild(sorgente);
+
+    var im = document.createElement('img');
+    im.src = base + p.img;
+    im.alt = alt;
+    if (pigra) im.loading = 'lazy';
+    im.onerror = function () {
+      if (!im.getAttribute('data-riserva')) {
+        im.setAttribute('data-riserva', '1');
+        if (sorgente.parentNode) sorgente.parentNode.removeChild(sorgente);
+        im.src = base + nudo + '.svg';
+        return;      // una sola riprova: un .svg mancante girerebbe a vuoto
+      }
+      contenitore.textContent = iconaCategoria(p.cat);
+    };
+    pic.appendChild(im);
+    return pic;
+  }
+
   function leggiLS(key, fallback) {
     try {
       var v = localStorage.getItem(key);
@@ -413,12 +458,7 @@
       var foto = document.createElement('div');
       foto.className = 'foto';
       if (p.img) {
-        var im = document.createElement('img');
-        im.src = 'assets/img/products/' + p.img;
-        im.alt = p.name;
-        im.loading = 'lazy';
-        im.onerror = function () { foto.textContent = iconaCategoria(p.cat); };
-        foto.appendChild(im);
+        foto.appendChild(immagineProdotto(p, p.name, foto, true));
       } else {
         foto.textContent = iconaCategoria(p.cat);
       }
@@ -543,11 +583,7 @@
       var mini = document.createElement('div');
       mini.className = 'mini';
       if (p.img) {
-        var im = document.createElement('img');
-        im.src = 'assets/img/products/' + p.img;
-        im.alt = '';
-        im.onerror = function () { mini.textContent = iconaCategoria(p.cat); };
-        mini.appendChild(im);
+        mini.appendChild(immagineProdotto(p, '', mini, false));
       } else {
         mini.textContent = iconaCategoria(p.cat);
       }
