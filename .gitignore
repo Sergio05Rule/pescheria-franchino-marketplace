@@ -33,6 +33,10 @@ clienti*
 # --- Worker toolchain ---
 node_modules/
 .wrangler/
+# Local-only Worker variables for `wrangler dev`. Holds a throwaway PIN and
+# session secret for the local smoke test; the real ones are Worker secrets.
+.dev.vars
+.dev.vars.*
 dist/
 package-lock.json
 
@@ -55,3 +59,9 @@ tmp/
 data/foglio-*.xlsx
 data/merce-input-titolare.xlsx
 data/pescheria-franchino-foglio.xlsx
+
+# Config temporanea del test locale (tools/check-worker.sh).
+backend/worker/wrangler.locale.toml
+
+backend/worker/.conf-*.toml
+backend/worker/.stato-test/

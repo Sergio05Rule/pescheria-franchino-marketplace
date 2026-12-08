@@ -57,35 +57,93 @@ function timingSafeEqual(a, b) {
 
 /* --------------------------------------------------------------- PIN check */
 
-// A 6-digit PIN is a million guesses. Without a lockout a reviewer worked out
-// the whole space falls in a few hours, and every wrong guess also occupies an
-// execution slot. So failures are counted per IP in KV and the endpoint closes
-// after a handful of attempts.
+// A short PIN is only safe if the server can really count the guesses, and the
+// first version of this could not. It kept the count in KV, and KV is the wrong
+// tool for a threshold counter, for three independent reasons:
+//
+//  1. read-modify-write is not atomic. Five hundred parallel logins all read
+//     the same value, all pass `tentativi >= MAX`, and all write "1". The
+//     counter advances by ONE per round trip instead of one per attempt.
+//  2. KV reads are served from a per-colo cache whose TTL defaults to 60s and
+//     cannot be set below 60s, and a write takes up to 60s to propagate. The
+//     read is stale by construction.
+//  3. KV caps writes to the same key at about one per second. Hammering the
+//     endpoint makes the `put` fail, so the attempts that matter most are the
+//     ones that do not get counted.
+//
+// So the real limiter is now the Rate Limiting binding: atomic, in-memory at
+// the edge, free, and immune to all three. KV stays as the long-window lockout
+// on top, which it can do correctly once bursts are already capped.
+//
+// Two bindings, because they answer different questions:
+//   PIN_IP  — this address is guessing          (stops one attacker)
+//   PIN_TOT — somebody is guessing, anywhere    (stops a botnet, and an IPv6
+//             /64, where one machine owns 2^64 source addresses and a per-IP
+//             limit means nothing)
 const MAX_TENTATIVI = 8;
 const FINESTRA_SECONDI = 900;
+
+async function limitiPin(env, ip) {
+  // Fail CLOSED. Everything else in this project does: no Turnstile means no
+  // orders, no ALLOWED_ORIGIN means no caller. The PIN guards thirty days of
+  // customer names and phone numbers, so a missing limiter must refuse the
+  // login rather than quietly serve an unlimited one — which is what the old
+  // `if (env.RATE)` did.
+  if (!env.PIN_IP || !env.PIN_TOT || !env.RATE) {
+    console.error('limitatori del PIN non configurati: login rifiutato per sicurezza');
+    return { ok: false, error: 'Il pannello non è configurato. Riprova più tardi.' };
+  }
+
+  // Per IP first, on purpose: a single flooding address burns its own quota
+  // and never reaches the global counter, so it cannot lock the owner out.
+  const perIp = await env.PIN_IP.limit({ key: `pin:${ip}` });
+  if (!perIp.success) {
+    return { ok: false, error: 'Troppi tentativi. Aspetta un minuto e riprova.' };
+  }
+
+  const globale = await env.PIN_TOT.limit({ key: 'pin' });
+  if (!globale.success) {
+    return {
+      ok: false,
+      error: 'Troppi tentativi sul pannello in questo momento. Riprova tra qualche minuto.',
+      allarme: true,
+    };
+  }
+  return { ok: true };
+}
 
 export async function checkPin(env, pin, ip) {
   const atteso = env.ADMIN_PIN;
   if (!atteso) return { ok: false, error: 'ADMIN_PIN non configurato sul server' };
 
+  const limiti = await limitiPin(env, ip);
+  if (!limiti.ok) return limiti;
+
   const chiave = `pin:${ip}`;
-  let tentativi = 0;
-  if (env.RATE) {
-    tentativi = Number((await env.RATE.get(chiave)) || 0);
-    if (tentativi >= MAX_TENTATIVI) {
-      return { ok: false, error: 'Troppi tentativi. Riprova tra un quarto d\'ora.' };
-    }
+  // Now that bursts are capped at a few per minute, this counter converges: the
+  // attempts arrive far enough apart for KV to keep up.
+  const tentativi = Number((await env.RATE.get(chiave)) || 0);
+  if (tentativi >= MAX_TENTATIVI) {
+    return { ok: false, error: 'Troppi tentativi. Riprova tra un quarto d\'ora.' };
   }
 
   if (!timingSafeEqual(String(pin || ''), String(atteso))) {
-    if (env.RATE) {
+    // A failed write must not hand out a free attempt, but it must not lock the
+    // owner out either: the two atomic limiters above already held the line.
+    try {
       await env.RATE.put(chiave, String(tentativi + 1), {
         expirationTtl: FINESTRA_SECONDI,
       });
+    } catch (e) {
+      console.error('contatore tentativi PIN non scritto', e);
     }
     return { ok: false, error: 'PIN errato' };
   }
 
-  if (env.RATE) await env.RATE.delete(chiave);
+  try {
+    await env.RATE.delete(chiave);
+  } catch (e) {
+    console.error('azzeramento tentativi PIN fallito', e);
+  }
   return { ok: true };
 }

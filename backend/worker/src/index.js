@@ -18,7 +18,7 @@ import {
   normalizeId, cleanProduct, cleanPrice, isTrue, findCatalogRow, sameRow,
 } from './lib.js';
 import {
-  readRange, appendRow, updateCell, updateRow, deleteRow, tabGid,
+  readRange, appendRow, updateCell, updateRow, deleteRow, deleteRows, tabGid,
 } from './sheets.js';
 import { issueToken, verifyToken, checkPin } from './auth.js';
 
@@ -61,6 +61,13 @@ function tz(env) {
   return env.TIMEZONE || 'Europe/Rome';
 }
 
+// Which Rome day a stored UTC timestamp belongs to. An unreadable cell returns
+// '' rather than today, so a malformed row is never counted as today's.
+function giornoRoma(raw, env) {
+  const t = Date.parse(String(raw || ''));
+  return Number.isFinite(t) ? dayString(new Date(t), tz(env)) : '';
+}
+
 function sedi(env) {
   try {
     return JSON.parse(env.SEDI || '[]');
@@ -76,8 +83,14 @@ async function ordiniChiusi(env) {
   return (await env.RATE.get('ordini_chiusi')) === '1';
 }
 
+// The biggest body worth parsing. A cart of 60 items with long names is a few
+// kilobytes; 64 KB is a wide margin. Checked BEFORE request.json(), because
+// parsing a multi-megabyte POST is itself the attack: a Worker gets ~10 ms of
+// CPU, and JSON.parse on 10 MB spends all of it before any cap is consulted.
+const MAX_CORPO = 64 * 1024;
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cors(env) });
     }
@@ -92,16 +105,46 @@ export default {
       return json({ ok: false, error: 'metodo non supportato' }, env, 405);
     }
 
+    // CORS protects the RESPONSE, not the write. With the wrong ALLOWED_ORIGIN
+    // the browser hides the answer from the page, but the order has already
+    // landed in the sheet and the customer is told "non riesco a mandare" — so
+    // the refusal has to happen here, before anything is written.
+    //
+    // A request with no Origin at all is allowed through: that is curl, the
+    // post-deploy checks and tools/check-worker.sh. Origin is set by the
+    // browser and cannot be removed by page script, so this still refuses the
+    // case it exists for — a page on another site calling this API.
+    const origine = request.headers.get('Origin');
+    if (origine && env.ALLOWED_ORIGIN && origine !== env.ALLOWED_ORIGIN) {
+      console.warn(`origine rifiutata: ${origine}`);
+      return json({ ok: false, error: 'origine non consentita' }, env, 403);
+    }
+
+    const lunghezza = Number(request.headers.get('Content-Length') || 0);
+    if (lunghezza > MAX_CORPO) {
+      return json({ ok: false, error: 'richiesta troppo grande' }, env, 413);
+    }
+
     let body;
     try {
-      body = await request.json();
+      // Content-Length can lie or be absent (chunked), so the cap is applied
+      // again to what actually arrived. Reading is I/O and cheap in CPU terms;
+      // JSON.parse is not, and this is what keeps it off a huge string.
+      const testo = await request.text();
+      if (testo.length > MAX_CORPO) {
+        return json({ ok: false, error: 'richiesta troppo grande' }, env, 413);
+      }
+      body = JSON.parse(testo);
     } catch {
+      return json({ ok: false, error: 'richiesta non valida' }, env, 400);
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return json({ ok: false, error: 'richiesta non valida' }, env, 400);
     }
 
     const ip = request.headers.get('CF-Connecting-IP') || 'sconosciuto';
     try {
-      return await route(body, env, ip);
+      return await route(body, env, ip, ctx);
     } catch (err) {
       // Never leak a stack trace to a customer; the detail goes to the log.
       console.error('errore non gestito', err && err.stack ? err.stack : err);
@@ -133,10 +176,11 @@ async function pulisciOrdiniVecchi(env) {
   });
   if (!daCancellare.length) return;
 
+  // One batchUpdate for the whole sweep: a call per row hits the 50-subrequest
+  // ceiling at about 47 rows and dies inside waitUntil, where nothing reports
+  // it. See deleteRows in sheets.js.
   const gid = await tabGid(env, env.ORDERS_SHEET_ID, ORDERS_TAB);
-  for (const riga of daCancellare.reverse()) {
-    await deleteRow(env, env.ORDERS_SHEET_ID, gid, riga);
-  }
+  await deleteRows(env, env.ORDERS_SHEET_ID, gid, daCancellare);
   console.log(`retention: cancellate ${daCancellare.length} righe oltre ${RETENTION_DAYS} giorni`);
 
   const senzaData = righe.filter((r) => r[1] && !Number.isFinite(Date.parse(String(r[0] || ''))));
@@ -153,16 +197,26 @@ const AZIONI_ADMIN = {
   adminDeleteProduct, adminToggleOrders,
 };
 
-async function route(b, env, ip) {
-  if (b.action === 'order') return actionOrder(b, env, ip);
+async function route(b, env, ip, ctx) {
+  if (b.action === 'order') return actionOrder(b, env, ip, ctx);
 
   if (b.action === 'adminLogin') {
     const r = await checkPin(env, b.pin, ip);
-    if (!r.ok) return json(r, env);
+    if (!r.ok) {
+      // Somebody is working through the PIN space from many addresses. The
+      // owner is the only person who can react (change the PIN, call someone),
+      // and until now nothing told him.
+      if (r.allarme) ctx.waitUntil(avvisaAttacco(env));
+      return json({ ok: false, error: r.error }, env);
+    }
     return json({ ok: true, token: await issueToken(env) }, env);
   }
 
-  const fn = AZIONI_ADMIN[b.action];
+  // hasOwnProperty, not a plain lookup: `action: "constructor"` on an object
+  // literal returns a truthy value that walks straight past `if (!fn)`.
+  const fn = Object.prototype.hasOwnProperty.call(AZIONI_ADMIN, b.action)
+    ? AZIONI_ADMIN[b.action]
+    : null;
   if (!fn) return json({ ok: false, error: 'azione sconosciuta' }, env, 400);
 
   // Fail closed: an unknown or expired token never reaches a handler.
@@ -174,11 +228,31 @@ async function route(b, env, ip) {
 
 /* ---------------------------------------------------------- customer order */
 
-async function actionOrder(b, env, ip) {
+async function actionOrder(b, env, ip, ctx) {
   if (b.esca) return json({ ok: true, codice: 'GRAZIE' }, env);   // honeypot: lie politely
 
   if (await ordiniChiusi(env)) {
     return json({ ok: false, error: 'In questo momento le prenotazioni sono chiuse.' }, env);
+  }
+
+  // Before the sheet read below, which is the expensive part and which happens
+  // before the anti-bot gate. One customer sends one order; six a minute is
+  // already generous for retries.
+  //
+  // This one fails OPEN, unlike the PIN limiter, and the asymmetry is the
+  // point: a missing limiter on the login would expose the customer archive,
+  // while a missing limiter here would close the shop. Losing quota is
+  // recoverable; refusing every order of the morning is not.
+  if (env.ORD_IP) {
+    const q = await env.ORD_IP.limit({ key: `ord:${ip}` });
+    if (!q.success) {
+      return json({
+        ok: false,
+        error: 'Hai appena mandato una prenotazione. Aspetta un minuto e riprova.',
+      }, env, 429);
+    }
+  } else {
+    console.error('ORD_IP non configurato: endpoint ordini senza limite per IP');
   }
 
   const cliente = cleanCustomer(b);
@@ -235,7 +309,17 @@ async function actionOrder(b, env, ip) {
     payload.json, Math.round(totale * 100) / 100, 'attivo', 'sito',
   ]);
 
-  await notifyTelegram(env, { codice, ritiro, sede, cliente, articoli: items.lista, note: b.note });
+  // The row is written: the order exists and the customer must be told NOW.
+  // Telegram runs after the response, because it is a round trip to a third
+  // party on the critical path of a customer standing in the street with one
+  // bar of signal. waitUntil keeps the isolate alive until it finishes, so
+  // nothing is dropped — it just stops being the customer's problem.
+  const avviso = notifyTelegram(env, {
+    codice, ritiro, sede, cliente, articoli: items.lista, note: b.note,
+  });
+  if (ctx && ctx.waitUntil) ctx.waitUntil(avviso);
+  else await avviso;
+
   return json({ ok: true, codice }, env);
 }
 
@@ -282,7 +366,11 @@ async function circuitBreaker(righe, env, telefono, oggi) {
   let totale = 0;
   let perTel = 0;
   for (const r of righe) {
-    if (String(r[0]).slice(0, 10) !== oggi) continue;
+    // Column A is an ISO timestamp in UTC; `oggi` is the date in Rome. Slicing
+    // the first ten characters compares the two directly, so between midnight
+    // and 01:00 Rome (02:00 in summer) every row still carries YESTERDAY in
+    // UTC and counts toward nothing. Convert instead of slicing.
+    if (giornoRoma(r[0], env) !== oggi) continue;
     totale++;
     if (cifre && String(r[5]).replace(/\D/g, '') === cifre) perTel++;
   }
@@ -308,15 +396,61 @@ async function notifyTelegram(env, o) {
     + `${o.cliente.nome} · ${o.cliente.telefono}\n${righe}`
     + (o.note ? `\nNote: ${String(o.note).slice(0, 300)}` : '');
 
-  // An order must never fail because Telegram hiccuped.
+  // An order must never fail because Telegram hiccuped — but a failure must
+  // never be invisible either. `.catch()` alone only sees network errors: a
+  // wrong token, a bot removed from the group or a bad chat_id all come back as
+  // a perfectly successful fetch carrying HTTP 400, and the owner simply never
+  // hears about the order. That is the one failure that costs a sale.
+  await Promise.all(chats.map(async (chat) => {
+    try {
+      const res = await fetch(
+        `https://api.telegram.org/bot${token}/sendMessage`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chat, text: testo.slice(0, 4000) }),
+        },
+      );
+      if (!res.ok) {
+        // Telegram's own description says what is wrong ("chat not found",
+        // "bot was kicked"). Worth logging; it is not worth 2 KB of it.
+        const dettaglio = (await res.text().catch(() => '')).slice(0, 200);
+        console.error(`telegram ${res.status} su chat ${chat}: ${dettaglio}`);
+      }
+    } catch (e) {
+      console.error(`telegram non raggiungibile per chat ${chat}`, e);
+    }
+  }));
+}
+
+// Sent once an hour at most: under an attack this path runs on every refused
+// request, and a thousand identical alerts would be its own denial of service
+// on the one channel the owner reads.
+async function avvisaAttacco(env) {
+  const token = env.TELEGRAM_TOKEN;
+  const chats = String(env.TELEGRAM_CHAT_ID || '')
+    .split(',').map((s) => s.trim()).filter(Boolean);
+  if (!token || !chats.length || !env.RATE) return;
+
+  try {
+    if (await env.RATE.get('allarme_pin')) return;
+    await env.RATE.put('allarme_pin', '1', { expirationTtl: 3600 });
+  } catch (e) {
+    console.error('flag allarme PIN non scritto', e);
+    return;             // better silent than a thousand messages
+  }
+
+  const testo = '⚠️ Qualcuno sta provando molti PIN diversi sull\'area titolare. '
+    + 'Il pannello si sta difendendo da sé e nessuno è entrato. '
+    + 'Se vuoi essere tranquillo, fammi cambiare il PIN.';
   await Promise.all(chats.map((chat) => fetch(
     `https://api.telegram.org/bot${token}/sendMessage`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chat, text: testo.slice(0, 4000) }),
+      body: JSON.stringify({ chat_id: chat, text: testo }),
     },
-  ).catch((e) => console.error('telegram', e))));
+  ).catch((e) => console.error('telegram allarme', e))));
 }
 
 /* ------------------------------------------------------------------- admin */

@@ -82,10 +82,10 @@ backend/worker/          ← Cloudflare Worker: orders, panel API, Telegram
 ├── src/lib.js               input validation, shared with the panel by mirroring
 ├── src/sheets.js            Google Sheets access via a service account
 ├── src/auth.js              PIN → signed session token
-├── test/lib.test.mjs        113 checks: npm test
+├── test/lib.test.mjs        139 checks: npm test
 └── wrangler.toml            configuration, NO secrets
 backend/DEPLOY.md        ← how to put it online, step by step
-tools/                   local server, illustrations, QR code, browser checks
+tools/                   local server, illustrations, QR code, browser and Worker checks
 docs/DECISIONI.md        ← read before touching the architecture
 ```
 
@@ -195,15 +195,38 @@ warning.
 ## Verifying it
 
 ```bash
-cd backend/worker && npm test   # 113 checks: validation, demo/production parity
-./tools/check-browser.sh        # 81 checks driving real Chrome
+cd backend/worker && npm test   # 139 checks: validation, demo/production parity
+./tools/check-browser.sh        # 100 checks driving real Chrome
+./tools/check-worker.sh         # 46 checks against the Worker running in workerd
 ./tools/check-qr.sh             # decodes the QR with Chrome's own reader
+
+# Needs the real service account key, so it runs once, before the first deploy:
+python3 -I tools/check-sheets.py <key.json>   # 8 checks against Google Sheets
+
+./tools/check-segreti.sh        # before every commit: no secret in the repo
 ```
+
+`check-segreti.sh` is not ceremony. Writing a note about how the owner's PIN
+must stay a string, with the real PIN on screen, put the real PIN into a comment
+in `admin.html` — the one file that gets published. `.gitignore` cannot catch
+that: the file is tracked, and should be. The script searches every value from
+the out-of-repo secrets file in both the working tree and the whole git history,
+because deleting the line only fixes the first.
 
 The browser suite is not decoration: it covers a lost connection in the middle
 of every write, a hung request, an expired token, a double tap on the register
 button, and a sheet filled in by hand. Those failures live in the browser and
 cannot be reached from a unit test.
+
+`check-worker.sh` runs the Worker in workerd — Cloudflare's own runtime — bound
+to loopback, with KV and the rate limiting bindings emulated, so the login, the
+brute-force limiter, a forged session token, the CORS refusal and the bookings
+kill switch are all checked before anything is deployed. It needs no account and
+publishes nothing. It starts three instances, because one process cannot answer
+all three questions: one with the limits raised out of the way to exercise the
+logic, one with the production limits to measure the defence (30 logins **in
+parallel**, which is the shape a sequential loop cannot see), and one with the
+rate limiting bindings removed, to prove the login fails closed without them.
 
 ## Cost
 

@@ -20,13 +20,21 @@ TIMEZONE = "Europe/Rome"
 # For local development with tools/serve.sh use "http://127.0.0.1:8777".
 ALLOWED_ORIGIN = "https://sergio05rule.github.io"
 
-# Orders sheet id. Not a secret (the sheet is private and permissions, not
-# obscurity, protect it) but kept out of the public repo all the same — set it
-# with `wrangler secret put ORDERS_SHEET_ID` if you prefer.
-ORDERS_SHEET_ID = ""
-CATALOG_SHEET_ID = ""
+# Catalogue sheet id. Deliberately in plain text: the customer's browser reads
+# this sheet over gviz with this very id, so it is already in the page source of
+# every visit (see web/assets/js/config.js). It must be the SAME id the site
+# reads, or the owner would edit prices the customers never see.
+CATALOG_SHEET_ID = "13GAgFB15oyp2n0jxjZ5E6W_Cm7RdYbvWZrvYG3quIWU"
 
-TELEGRAM_CHAT_ID = ""
+# ORDERS_SHEET_ID and TELEGRAM_CHAT_ID are NOT here on purpose: they go in with
+# `wrangler secret put`, because this repo is public and they point at customer
+# names and phone numbers.
+#
+# Never add them back to [vars], not even empty. `wrangler deploy` compares
+# [vars] against the secrets already on the Worker and REPLACES a secret with
+# the config value when the names collide ("This deployment will replace these
+# remote secrets with the configuration values"). An empty var here would wipe
+# the secret at the next deploy, and the Worker would answer with empty ids.
 
 # Opening days per shop, mirroring web/assets/js/config.js. 0=Sunday..6=Saturday.
 # The server re-derives the shop from the day so a crafted request cannot book
@@ -37,12 +45,44 @@ SEDI = '[{"id":"grassano","nome":"Grassano","giorni":[1,3,5]},{"id":"grottole","
 MAX_ORDINI_GIORNO = "300"
 MAX_ORDINI_TELEFONO = "5"
 
+# --- Rate limiting -----------------------------------------------------------
+# Atomic, in-memory at the edge, free, and nothing to create: the namespace_id
+# is just a number chosen here. KV cannot do this job — see the comment at the
+# top of src/auth.js for why. `period` may only be 10 or 60 seconds, so these
+# cap BURSTS; the long-window lockout stays in KV on top.
+#
+# PIN_IP: one address guessing the panel PIN. 5/minute leaves the owner room to
+# fat-finger it twice and still get in.
+[[ratelimits]]
+name = "PIN_IP"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
+# PIN_TOT: everybody, together. This is the one that bounds a botnet and an
+# IPv6 /64, where a single machine has 2^64 source addresses and a per-IP limit
+# means nothing. 20/minute is ~29k attempts a day against the whole PIN space.
+[[ratelimits]]
+name = "PIN_TOT"
+namespace_id = "1002"
+simple = { limit = 20, period = 60 }
+
+# ORD_IP: the order endpoint is anonymous, and every call reads the whole
+# orders sheet BEFORE the anti-bot gate (idempotency has to come first — see
+# actionOrder). Without this, a stranger with curl can burn the shop's Google
+# Sheets quota and take the orders offline. A real customer submits once.
+[[ratelimits]]
+name = "ORD_IP"
+namespace_id = "1003"
+simple = { limit = 6, period = 60 }
+
 # --- KV: failed PIN attempts and the orders kill switch ----------------------
-# Create it once:  wrangler kv namespace create RATE
-# then paste the id below.
+# Created with `wrangler kv namespace create RATE` on 08/12/2026. The id is not
+# a secret: it names a namespace, it does not grant access to one — reaching it
+# still needs the account's own credentials. Cloudflare's own instructions are
+# to paste it into this file.
 [[kv_namespaces]]
 binding = "RATE"
-id = ""
+id = "3e44800639c64ad8939de1df8edebf83"
 
 # --- Nightly privacy sweep ---------------------------------------------------
 # Deletes orders older than the retention window. Keeps customer names and

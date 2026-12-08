@@ -128,19 +128,35 @@ export async function updateRow(env, sheetId, range, values) {
 
 // Row deletion needs the numeric sheetId (gid), not the tab name.
 export async function deleteRow(env, sheetId, gid, rowIndex1Based) {
+  return deleteRows(env, sheetId, gid, [rowIndex1Based]);
+}
+
+// Many rows, ONE API call. The nightly retention sweep used to call deleteRow
+// per row, which is two limits waiting to be hit at the same time: a Worker may
+// make 50 subrequests (free plan), and Sheets allows 60 writes a minute. At
+// 100 orders a day the thirty-day sweep deletes about a hundred rows, so it
+// would throw halfway through — inside ctx.waitUntil, where nobody sees it —
+// and the privacy promise would quietly stop being kept.
+//
+// Google applies the requests in order, so they are sorted DESCENDING: deleting
+// row 5 shifts every row below it up by one, and an ascending list would delete
+// the wrong rows.
+export async function deleteRows(env, sheetId, gid, righe1Based) {
+  if (!righe1Based.length) return null;
+  const ordinate = [...righe1Based].sort((a, b) => b - a);
   return api(env, `${sheetId}:batchUpdate`, {
     method: 'POST',
     body: JSON.stringify({
-      requests: [{
+      requests: ordinate.map((riga) => ({
         deleteDimension: {
           range: {
             sheetId: gid,
             dimension: 'ROWS',
-            startIndex: rowIndex1Based - 1,
-            endIndex: rowIndex1Based,
+            startIndex: riga - 1,
+            endIndex: riga,
           },
         },
-      }],
+      })),
     }),
   });
 }
